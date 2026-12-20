@@ -55,6 +55,8 @@ const copy = {
     androidGenerating: "جارٍ تصميم تطبيق Android...",
     androidPreviewNote: "مواصفات أولية لتطبيق Android. لم يتم إنشاء APK مخصص بعد.",
     androidSpecTitle: "مواصفات التطبيق",
+    phonePreview: "معاينة مباشرة على الهاتف",
+    screenNavigation: "التنقل بين الشاشات",
     packageIdLabel: "معرّف الحزمة",
     screensLabel: "الشاشات",
     componentsLabel: "العناصر",
@@ -102,6 +104,8 @@ const copy = {
     androidGenerating: "Designing Android app...",
     androidPreviewNote: "Initial Android specification. A custom APK has not been built yet.",
     androidSpecTitle: "App specification",
+    phonePreview: "Live phone preview",
+    screenNavigation: "Screen navigation",
     packageIdLabel: "Package ID",
     screensLabel: "Screens",
     componentsLabel: "Components",
@@ -142,6 +146,7 @@ export default function Home() {
   const [prompt, setPrompt] = useState("");
   const [mode, setMode] = useState<"web" | "android">("web");
   const [androidSpec, setAndroidSpec] = useState<AndroidSpec | null>(null);
+  const [activeAndroidScreen, setActiveAndroidScreen] = useState(0);
   const [exportingAndroid, setExportingAndroid] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -178,7 +183,7 @@ export default function Home() {
         const savedSpec = window.localStorage.getItem(ANDROID_SPEC_KEY);
         if (savedSpec) {
           const parsedSpec: unknown = JSON.parse(savedSpec);
-          if (isAndroidSpec(parsedSpec)) setAndroidSpec(parsedSpec);
+          if (isAndroidSpec(parsedSpec)) { setAndroidSpec(parsedSpec); setActiveAndroidScreen(0); }
           else window.localStorage.removeItem(ANDROID_SPEC_KEY);
         }
       } catch {
@@ -202,7 +207,7 @@ export default function Home() {
       const savedSpec = window.localStorage.getItem(ANDROID_SPEC_KEY);
       if (!savedSpec) return;
       const parsedSpec: unknown = JSON.parse(savedSpec);
-      if (isAndroidSpec(parsedSpec)) setAndroidSpec(parsedSpec);
+      if (isAndroidSpec(parsedSpec)) { setAndroidSpec(parsedSpec); setActiveAndroidScreen(0); }
       else window.localStorage.removeItem(ANDROID_SPEC_KEY);
     } catch {
       window.localStorage.removeItem(ANDROID_SPEC_KEY);
@@ -229,6 +234,7 @@ export default function Home() {
         if (typeof result !== "object" || result === null || !("spec" in result) || typeof result.spec !== "object" || result.spec === null) throw new Error(t.apiError);
         const generatedSpec = result.spec as AndroidSpec;
         setAndroidSpec(generatedSpec);
+        setActiveAndroidScreen(0);
         try {
           window.localStorage.setItem(ANDROID_SPEC_KEY, JSON.stringify(generatedSpec));
         } catch {
@@ -432,27 +438,50 @@ export default function Home() {
                   {selectedProject ? (
                     <iframe title={t.previewTitle} sandbox="allow-scripts" srcDoc={selectedProject.html} className="h-[520px] w-full border-0 sm:h-[620px]" />
                   ) : androidSpec ? (
-                    <div className="h-[520px] space-y-5 overflow-y-auto p-5 sm:h-[620px]">
-                      <div>
-                        <p className="text-lg font-bold text-white">{androidSpec.appName}</p>
-                        <p className="mt-1 break-all text-xs text-slate-500">{t.packageIdLabel}: {androidSpec.packageId}</p>
-                        <div className="mt-3 flex items-center gap-2 text-xs text-slate-400"><span className="h-3 w-3 rounded-full border border-white/20" style={{ backgroundColor: androidSpec.primaryColor }} />{androidSpec.primaryColor} · {androidSpec.language.toUpperCase()}</div>
+                    <div className="h-[520px] space-y-5 overflow-y-auto p-4 sm:h-[620px] sm:p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-lg font-bold text-white">{androidSpec.appName}</p>
+                          <p className="mt-1 break-all text-[11px] text-slate-500">{t.packageIdLabel}: {androidSpec.packageId}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[10px] text-slate-400">{androidSpec.language.toUpperCase()}</span>
                       </div>
-                      <div className="border-t border-line pt-4">
-                        <h3 className="mb-3 text-sm font-semibold">{t.androidSpecTitle} · {t.screensLabel} ({androidSpec.screens.length})</h3>
-                        <div className="space-y-3">
-                          {androidSpec.screens.map((screen) => (
-                            <div key={screen.id} className="rounded-xl border border-line bg-white/[0.02] p-4">
-                              <p className="font-medium text-slate-200">{screen.title}</p>
-                              <p className="mt-1 text-[11px] text-slate-600">{screen.id} · {t.componentsLabel} ({screen.components.length})</p>
-                              <div className="mt-3 flex flex-wrap gap-2">
-                                {screen.components.map((component, index) => <span key={`${screen.id}-${index}`} className="rounded-lg border border-violet/20 bg-violet/[0.07] px-2.5 py-1.5 text-xs text-slate-300">{component.type}: {component.label}</span>)}
+                      <div className="flex items-center justify-between text-xs text-slate-400">
+                        <h3 className="font-semibold text-slate-200">{t.phonePreview}</h3>
+                        <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full border border-white/20" style={{ backgroundColor: androidSpec.primaryColor }} />{androidSpec.primaryColor}</span>
+                      </div>
+                      <div className="mx-auto w-full max-w-[310px] rounded-[2.2rem] border-[5px] border-[#343746] bg-[#05060a] p-2 shadow-[0_18px_55px_rgba(0,0,0,.45)]">
+                        <div className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-[#343746]" />
+                        <div className="min-h-[390px] overflow-hidden rounded-[1.45rem] bg-[#10131d] p-4" dir={androidSpec.language === "ar" ? "rtl" : "ltr"}>
+                          <div className="mb-5 border-b border-white/10 pb-3">
+                            <p className="text-base font-bold text-white">{androidSpec.appName}</p>
+                            <p className="mt-1 text-[10px] text-slate-500">{androidSpec.screens[Math.min(activeAndroidScreen, androidSpec.screens.length - 1)]?.title}</p>
+                          </div>
+                          <div className="space-y-3">
+                            {androidSpec.screens[Math.min(activeAndroidScreen, androidSpec.screens.length - 1)]?.components.map((component, index) => (
+                              <div key={`${activeAndroidScreen}-${index}`}>
+                                {component.type === "text" && <p className="py-1 text-sm leading-6 text-slate-200">{component.label}</p>}
+                                {component.type === "button" && <div className="rounded-xl px-4 py-3 text-center text-xs font-semibold text-white shadow-lg" style={{ backgroundColor: androidSpec.primaryColor }}>{component.label}</div>}
+                                {component.type === "input" && <div className="rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-xs text-slate-500">{component.label}</div>}
+                                {component.type === "card" && <div className="rounded-xl border border-white/10 bg-white/[0.06] p-4 text-sm text-slate-200">{component.label}</div>}
+                                {component.type === "list" && <div className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-3 py-2 text-xs text-slate-200"><span style={{ color: androidSpec.primaryColor }}>•</span>{component.label}</div>}
+                                {component.type === "toggle" && <div className="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-3 text-xs text-slate-200"><span>{component.label}</span><span className="h-4 w-7 rounded-full bg-white/20 p-0.5"><span className="block h-3 w-3 rounded-full" style={{ backgroundColor: androidSpec.primaryColor }} /></span></div>}
                               </div>
-                            </div>
+                            ))}
+                            {androidSpec.screens[Math.min(activeAndroidScreen, androidSpec.screens.length - 1)]?.components.length === 0 && <p className="py-10 text-center text-xs text-slate-500">{language === "ar" ? "هذه الشاشة فارغة حالياً" : "This screen is currently empty"}</p>}
+                          </div>
+                        </div>
+                        <div className="mx-auto mt-3 h-1 w-20 rounded-full bg-[#343746]" />
+                      </div>
+                      <div className="rounded-xl border border-line bg-white/[0.02] p-3">
+                        <p className="mb-2 text-[11px] font-semibold text-slate-400">{t.screenNavigation}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {androidSpec.screens.map((screen, index) => (
+                            <button key={screen.id} type="button" onClick={() => setActiveAndroidScreen(index)} aria-pressed={activeAndroidScreen === index} className={`rounded-lg border px-3 py-2 text-xs transition ${activeAndroidScreen === index ? "border-violet/50 bg-violet/15 text-white" : "border-line text-slate-400 hover:text-white"}`}>{screen.title}</button>
                           ))}
                         </div>
                       </div>
-                      <div className="mt-5 rounded-xl border border-violet/20 bg-violet/[0.06] p-4">
+                      <div className="rounded-xl border border-violet/20 bg-violet/[0.06] p-4">
                         <h3 className="text-sm font-semibold text-slate-200">{t.apkGuideTitle}</h3>
                         <p className="mt-2 text-xs leading-6 text-slate-400">{t.apkGuideBody}</p>
                         <a href="https://github.com/iayade3030-create/ai-app-factory/actions/workflows/android-apk.yml" target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-lg border border-violet/40 px-3 py-2 text-xs font-medium text-violet transition hover:bg-violet/10">{t.apkGuideOpen} ↗</a>
