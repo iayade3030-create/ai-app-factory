@@ -88,7 +88,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\\/+$/, "");
+  let baseUrl = process.env.AI_BASE_URL || "https://api.openai.com/v1";
+  while (baseUrl.endsWith("/")) baseUrl = baseUrl.slice(0, -1);
   const model = process.env.AI_MODEL || "gpt-4o-mini";
 
   try {
@@ -125,7 +126,7 @@ export async function POST(request: Request) {
     }
 
     const html = result?.choices?.[0]?.message?.content?.trim();
-    if (!html || !/<html[\\s>]/i.test(html)) {
+    if (!html || !html.toLowerCase().includes("<html")) {
       return jsonError(
         "The AI provider returned an invalid project document. Please try again.",
         502,
