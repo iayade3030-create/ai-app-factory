@@ -14,6 +14,11 @@ on:
       - "src/app/api/android/project/route.ts"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
+    inputs:
+      android_spec:
+        description: "Optional raw JSON Android spec object (the spec field returned by /api/android/spec)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -100,6 +105,42 @@ jobs:
           unzip -q /tmp/nexora-generated-android.zip -d /tmp/nexora-generated-android
           test -s /tmp/nexora-generated-android/app/src/main/java/ai/nexora/buildtest/MainActivity.kt
 
+      - name: Prepare optional custom Android specification
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.android_spec != '' }}
+        env:
+          ANDROID_SPEC_JSON: ${{ inputs.android_spec }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          raw = os.environ.get("ANDROID_SPEC_JSON", "")
+          try:
+              spec = json.loads(raw)
+          except json.JSONDecodeError as exc:
+              raise SystemExit(f"android_spec must be valid JSON: {exc}")
+          if not isinstance(spec, dict):
+              raise SystemExit("android_spec must be a JSON object.")
+          payload = json.dumps({"spec": spec}, ensure_ascii=False)
+          if len(payload.encode("utf-8")) > 16384:
+              raise SystemExit("android_spec exceeds the 16 KB API request limit.")
+          Path("/tmp/android-custom-spec.json").write_text(payload, encoding="utf-8")
+          PY
+
+      - name: Generate custom Android project from supplied specification
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.android_spec != '' }}
+        run: |
+          curl --fail --silent --show-error \
+            -X POST http://127.0.0.1:3000/api/android/project \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/android-custom-spec.json \
+            -o /tmp/nexora-custom-android.zip
+          unzip -t /tmp/nexora-custom-android.zip
+          mkdir -p /tmp/nexora-custom-android
+          unzip -q /tmp/nexora-custom-android.zip -d /tmp/nexora-custom-android
+          test -s /tmp/nexora-custom-android/app/build.gradle.kts
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -127,6 +168,11 @@ jobs:
         working-directory: /tmp/nexora-generated-android
         run: gradle assembleDebug --no-daemon
 
+      - name: Build optional custom Android APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.android_spec != '' }}
+        working-directory: /tmp/nexora-custom-android
+        run: gradle assembleDebug --no-daemon
+
       - name: Upload starter APK
         uses: actions/upload-artifact@v4
         with:
@@ -140,5 +186,14 @@ jobs:
         with:
           name: nexora-android-generated-smoke-test
           path: /tmp/nexora-generated-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload custom Android APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.android_spec != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-android-custom-debug
+          path: /tmp/nexora-custom-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
