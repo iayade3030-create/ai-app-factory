@@ -75,6 +75,8 @@ const copy = {
     emptyDescription: "أنشئ نموذجك الأول وسيظهر هنا محفوظاً على هذا الجهاز.",
     preview: "معاينة",
     download: "تنزيل HTML",
+    deleteProject: "حذف",
+    confirmDelete: "هل تريد حذف هذا المشروع نهائياً من هذا الجهاز؟",
     newProject: "مشروع جديد",
     previewTitle: "معاينة النموذج",
     previewNote: "هذه معاينة HTML تعمل داخل إطار معزول. لم يتم بناء APK.",
@@ -124,6 +126,8 @@ const copy = {
     emptyDescription: "Create your first prototype and it will be saved in this browser.",
     preview: "Preview",
     download: "Download HTML",
+    deleteProject: "Delete",
+    confirmDelete: "Permanently delete this project from this device?",
     newProject: "New project",
     previewTitle: "Prototype preview",
     previewNote: "Isolated HTML preview. No APK has been built.",
@@ -280,6 +284,13 @@ export default function Home() {
     }
   }
 
+  function deleteProject(projectId: string) {
+    if (!window.confirm(t.confirmDelete)) return;
+    const nextProjects = projects.filter((project) => project.id !== projectId);
+    persistProjects(nextProjects);
+    if (selectedId === projectId) setSelectedId(nextProjects[0]?.id ?? null);
+  }
+
   function downloadProject(project: Project) {
     const file = new Blob([project.html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(file);
@@ -411,6 +422,7 @@ export default function Home() {
                             <span className="mt-1 block text-xs text-slate-500">{new Date(project.updatedAt).toLocaleDateString(language === "ar" ? "ar" : "en")}</span>
                           </button>
                           <button onClick={() => downloadProject(project)} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50">{t.download}</button>
+                          <button onClick={() => deleteProject(project.id)} aria-label={`${t.deleteProject}: ${project.name}`} className="rounded-lg border border-red-500/20 px-3 py-2 text-xs text-red-300 transition hover:border-red-400/50 hover:bg-red-500/10">{t.deleteProject}</button>
                         </div>
                       ))}
                     </div>
