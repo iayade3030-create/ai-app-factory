@@ -1,15 +1,17 @@
-name: Android APK (starter)
+name: Android APK builds
 
 on:
   push:
-    branches: [main, feat/android-starter-clean]
+    branches: [main, "feat/**"]
     paths:
       - "templates/android/**"
+      - "src/app/api/android/project/route.ts"
       - ".github/workflows/android-apk.yml"
   pull_request:
     branches: [main]
     paths:
       - "templates/android/**"
+      - "src/app/api/android/project/route.ts"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
@@ -17,17 +19,86 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-starter-${{ github.ref }}
+  group: android-builds-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-debug-apk:
-    name: Build starter debug APK
+  build-apks:
+    name: Build starter and generated Android APKs
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Build NEXORA web app
+        run: npm run build
+
+      - name: Start NEXORA for generated-project smoke test
+        run: |
+          npm run start > /tmp/nexora-next.log 2>&1 &
+          echo $! > /tmp/nexora-next.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/nexora-next.log
+          exit 1
+
+      - name: Generate a representative Android project through the real API
+        run: |
+          cat > /tmp/android-smoke-spec.json <<'JSON'
+          {
+            "spec": {
+              "appName": "NEXORA Build Test",
+              "packageId": "ai.nexora.buildtest",
+              "language": "en",
+              "primaryColor": "#8065E8",
+              "screens": [
+                {
+                  "id": "home",
+                  "title": "Home",
+                  "components": [
+                    {"type": "text", "label": "Welcome to NEXORA"},
+                    {"type": "button", "label": "Continue"},
+                    {"type": "input", "label": "Your name"},
+                    {"type": "card", "label": "Generated Android screen"},
+                    {"type": "list", "label": "First item"},
+                    {"type": "toggle", "label": "Enable notifications"}
+                  ]
+                },
+                {
+                  "id": "settings",
+                  "title": "Settings",
+                  "components": [
+                    {"type": "text", "label": "App settings"}
+                  ]
+                }
+              ]
+            }
+          }
+          JSON
+          curl --fail --silent --show-error \
+            --retry 5 --retry-connrefused --retry-delay 2 \
+            -X POST http://127.0.0.1:3000/api/android/project \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/android-smoke-spec.json \
+            -o /tmp/nexora-generated-android.zip
+          unzip -t /tmp/nexora-generated-android.zip
+          mkdir -p /tmp/nexora-generated-android
+          unzip -q /tmp/nexora-generated-android.zip -d /tmp/nexora-generated-android
+          test -s /tmp/nexora-generated-android/app/src/main/java/ai/nexora/buildtest/MainActivity.kt
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -48,14 +119,26 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
+      - name: Build fixed Android starter APK
         working-directory: templates/android
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload APK
+      - name: Build prompt-generated Android APK
+        working-directory: /tmp/nexora-generated-android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload starter APK
         uses: actions/upload-artifact@v4
         with:
           name: nexora-android-starter-debug
           path: templates/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload generated sample APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-android-generated-smoke-test
+          path: /tmp/nexora-generated-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
