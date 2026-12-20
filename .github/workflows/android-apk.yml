@@ -1,6 +1,16 @@
 name: Android APK (starter)
 
 on:
+  push:
+    branches: [main, feat/android-starter-clean]
+    paths:
+      - "templates/android/**"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "templates/android/**"
+      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
 permissions:
