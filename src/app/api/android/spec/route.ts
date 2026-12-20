@@ -41,6 +41,34 @@ function validText(value: unknown, max: number): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.length <= max;
 }
 
+async function readJsonLimited(request: Request): Promise<unknown> {
+  if (!request.body) throw new Error("EMPTY_BODY");
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
+}
+
 function validateSpec(value: unknown): AndroidSpec | null {
   if (!isRecord(value)) return null;
   const { appName, packageId, language, primaryColor, screens } = value;
@@ -82,8 +110,9 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
+    body = await readJsonLimited(request);
+  } catch (cause) {
+    if (cause instanceof Error && cause.message === "BODY_TOO_LARGE") return error("Request body is too large.", 413);
     return error("Request body must be valid JSON.", 400);
   }
 
