@@ -2,6 +2,14 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
+type AndroidSpec = {
+  appName: string;
+  packageId: string;
+  language: "ar" | "en";
+  primaryColor: string;
+  screens: Array<{ id: string; title: string; components: Array<{ type: string; label: string }> }>;
+};
+
 type Project = {
   id: string;
   name: string;
@@ -22,6 +30,14 @@ const copy = {
     headingTwo: "تصبح حقيقة.",
     intro: "صف ما تريد بناءه، وسنحوّل فكرتك إلى نموذج ويب يمكنك معاينته وتنزيله.",
     promptLabel: "ما الذي تريد ابتكاره؟",
+    webMode: "نموذج ويب",
+    androidMode: "تطبيق Android",
+    androidGenerating: "جارٍ تصميم تطبيق Android...",
+    androidPreviewNote: "مواصفات أولية لتطبيق Android. لم يتم إنشاء APK مخصص بعد.",
+    androidSpecTitle: "مواصفات التطبيق",
+    packageIdLabel: "معرّف الحزمة",
+    screensLabel: "الشاشات",
+    componentsLabel: "العناصر",
     placeholder: "مثال: تطبيق لإدارة المهام اليومية باللغة العربية، بواجهة هادئة وقائمة مهام قابلة للتأشير...",
     create: "أنشئ مشروعي",
     generating: "جارٍ إنشاء النموذج...",
@@ -55,6 +71,14 @@ const copy = {
     headingTwo: "to become real.",
     intro: "Describe what you want to build and turn it into a web prototype you can preview and download.",
     promptLabel: "What do you want to create?",
+    webMode: "Web prototype",
+    androidMode: "Android app",
+    androidGenerating: "Designing Android app...",
+    androidPreviewNote: "Initial Android specification. A custom APK has not been built yet.",
+    androidSpecTitle: "App specification",
+    packageIdLabel: "Package ID",
+    screensLabel: "Screens",
+    componentsLabel: "Components",
     placeholder: "Example: A calm daily task manager with a checklist, progress indicator, and a warm color palette...",
     create: "Create my project",
     generating: "Generating prototype...",
@@ -84,6 +108,8 @@ const copy = {
 export default function Home() {
   const [language, setLanguage] = useState<"ar" | "en">("ar");
   const [prompt, setPrompt] = useState("");
+  const [mode, setMode] = useState<"web" | "android">("web");
+  const [androidSpec, setAndroidSpec] = useState<AndroidSpec | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -134,6 +160,24 @@ export default function Home() {
     setBusy(true);
     setError("");
     try {
+      if (mode === "android") {
+        const response = await fetch("/api/android/spec", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt }),
+        });
+        const result: unknown = await response.json();
+        if (!response.ok) {
+          const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : t.apiError;
+          throw new Error(message);
+        }
+        if (typeof result !== "object" || result === null || !("spec" in result) || typeof result.spec !== "object" || result.spec === null) throw new Error(t.apiError);
+        setAndroidSpec(result.spec as AndroidSpec);
+        setSelectedId(null);
+        setPrompt("");
+        return;
+      }
+      setAndroidSpec(null);
       const response = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -224,13 +268,17 @@ export default function Home() {
                 </h1>
                 <p className="mt-5 max-w-lg text-sm leading-7 text-slate-400">{t.intro}</p>
 
-                <form onSubmit={createProject} className="mt-9 overflow-hidden rounded-2xl border border-line bg-panel/90 shadow-[0_22px_80px_rgba(0,0,0,.24)] focus-within:border-violet/50">
+                <div className="mt-9 mb-3 inline-flex rounded-xl border border-line bg-panel p-1">
+                  <button type="button" onClick={() => { setMode("web"); setAndroidSpec(null); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "web" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.webMode}</button>
+                  <button type="button" onClick={() => { setMode("android"); setSelectedId(null); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "android" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.androidMode}</button>
+                </div>
+                <form onSubmit={createProject} className="overflow-hidden rounded-2xl border border-line bg-panel/90 shadow-[0_22px_80px_rgba(0,0,0,.24)] focus-within:border-violet/50">
                   <label htmlFor="idea" className="block px-5 pt-5 text-sm font-semibold">{t.promptLabel}</label>
                   <textarea id="idea" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} required minLength={8} rows={5} placeholder={t.placeholder} className="w-full resize-y bg-transparent px-5 py-4 text-sm leading-7 text-slate-200 outline-none placeholder:text-slate-600" />
                   <div className="flex flex-col gap-3 border-t border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-xs text-slate-500">{t.promptHint} <span className="ms-2 text-slate-700">{prompt.length}/4000</span></span>
                     <button disabled={busy || prompt.trim().length < 8} className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#a18aff] disabled:cursor-not-allowed disabled:opacity-50">
-                      {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />{t.generating}</> : <>{t.create}<span aria-hidden="true">↗</span></>}
+                      {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />{mode === "android" ? t.androidGenerating : t.generating}</> : <>{mode === "android" ? t.androidMode : t.create}<span aria-hidden="true">↗</span></>}
                     </button>
                   </div>
                   {error && <p role="alert" className="border-t border-red-500/20 bg-red-500/5 px-5 py-3 text-sm text-red-300">{error}</p>}
@@ -270,17 +318,39 @@ export default function Home() {
                 <div className="mb-4 flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-semibold">{t.previewTitle}</h2>
-                    <p className="mt-1 text-xs text-slate-500">{t.previewNote}</p>
+                    <p className="mt-1 text-xs text-slate-500">{mode === "android" ? t.androidPreviewNote : t.previewNote}</p>
                   </div>
                   {selectedProject && <button onClick={() => downloadProject(selectedProject)} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.download}</button>}
                 </div>
                 <div className="overflow-hidden rounded-2xl border border-line bg-[#11141d] shadow-[0_24px_70px_rgba(0,0,0,.25)]">
                   <div className="flex h-11 items-center gap-2 border-b border-line px-4">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#ff6c63]" /><span className="h-2.5 w-2.5 rounded-full bg-[#f7c75e]" /><span className="h-2.5 w-2.5 rounded-full bg-[#51d48b]" />
-                    <div className="mx-auto max-w-[55%] truncate rounded-md bg-black/20 px-8 py-1 text-[10px] text-slate-600">{selectedProject?.name ?? "preview.nexora.ai"}</div>
+                    <div className="mx-auto max-w-[55%] truncate rounded-md bg-black/20 px-8 py-1 text-[10px] text-slate-600">{selectedProject?.name ?? androidSpec?.appName ?? "preview.nexora.ai"}</div>
                   </div>
                   {selectedProject ? (
                     <iframe title={t.previewTitle} sandbox="allow-scripts" srcDoc={selectedProject.html} className="h-[520px] w-full border-0 sm:h-[620px]" />
+                  ) : androidSpec ? (
+                    <div className="h-[520px] space-y-5 overflow-y-auto p-5 sm:h-[620px]">
+                      <div>
+                        <p className="text-lg font-bold text-white">{androidSpec.appName}</p>
+                        <p className="mt-1 break-all text-xs text-slate-500">{t.packageIdLabel}: {androidSpec.packageId}</p>
+                        <div className="mt-3 flex items-center gap-2 text-xs text-slate-400"><span className="h-3 w-3 rounded-full border border-white/20" style={{ backgroundColor: androidSpec.primaryColor }} />{androidSpec.primaryColor} · {androidSpec.language.toUpperCase()}</div>
+                      </div>
+                      <div className="border-t border-line pt-4">
+                        <h3 className="mb-3 text-sm font-semibold">{t.androidSpecTitle} · {t.screensLabel} ({androidSpec.screens.length})</h3>
+                        <div className="space-y-3">
+                          {androidSpec.screens.map((screen) => (
+                            <div key={screen.id} className="rounded-xl border border-line bg-white/[0.02] p-4">
+                              <p className="font-medium text-slate-200">{screen.title}</p>
+                              <p className="mt-1 text-[11px] text-slate-600">{screen.id} · {t.componentsLabel} ({screen.components.length})</p>
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {screen.components.map((component, index) => <span key={`${screen.id}-${index}`} className="rounded-lg border border-violet/20 bg-violet/[0.07] px-2.5 py-1.5 text-xs text-slate-300">{component.type}: {component.label}</span>)}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
                   ) : (
                     <div className="flex h-[420px] flex-col items-center justify-center px-8 text-center sm:h-[520px]">
                       <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-violet/20 bg-violet/[0.08] text-2xl text-violet">⌘</div>
