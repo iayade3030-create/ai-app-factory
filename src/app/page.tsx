@@ -294,7 +294,7 @@ export default function Home() {
   }
 
   function exportBackup() {
-    const file = new Blob([JSON.stringify({ version: 1, projects }, null, 2)], { type: "application/json;charset=utf-8" });
+    const file = new Blob([JSON.stringify({ version: 2, projects, androidSpec }, null, 2)], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = url;
@@ -312,7 +312,11 @@ export default function Home() {
       const parsed: unknown = JSON.parse(raw);
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("INVALID_BACKUP");
       const data = parsed as Record<string, unknown>;
-      if (data.version !== 1 || !Array.isArray(data.projects) || data.projects.length > 100) throw new Error("INVALID_BACKUP");
+      if ((data.version !== 1 && data.version !== 2) || !Array.isArray(data.projects) || data.projects.length > 100) throw new Error("INVALID_BACKUP");
+      const importedAndroidSpec = data.version === 2 && data.androidSpec !== null && data.androidSpec !== undefined
+        ? data.androidSpec
+        : null;
+      if (importedAndroidSpec !== null && !isAndroidSpec(importedAndroidSpec)) throw new Error("INVALID_BACKUP");
       const imported = data.projects.filter((project): project is Project => {
         if (typeof project !== "object" || project === null || Array.isArray(project)) return false;
         const item = project as Record<string, unknown>;
@@ -327,6 +331,11 @@ export default function Home() {
       const nextProjects = Array.from(merged.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       persistProjects(nextProjects);
       setSelectedId(nextProjects[0]?.id ?? null);
+      if (importedAndroidSpec) {
+        setAndroidSpec(importedAndroidSpec);
+        setActiveAndroidScreen(0);
+        try { window.localStorage.setItem(ANDROID_SPEC_KEY, JSON.stringify(importedAndroidSpec)); } catch { /* Keep the imported spec in memory for this session. */ }
+      }
       setError("");
       setNotice(t.backupDone);
     }).catch(() => { setError(t.backupInvalid); setNotice(""); });
@@ -456,7 +465,7 @@ export default function Home() {
                     <div className="flex flex-wrap gap-2">
                       <input id="nexora-backup-file" type="file" accept="application/json,.json" className="hidden" onChange={importBackup} />
                       <button type="button" onClick={() => document.getElementById("nexora-backup-file")?.click()} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50">{t.importBackup}</button>
-                      <button type="button" onClick={exportBackup} disabled={projects.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50 disabled:opacity-40">{t.exportBackup}</button>
+                      <button type="button" onClick={exportBackup} disabled={projects.length === 0 && !androidSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50 disabled:opacity-40">{t.exportBackup}</button>
                       {projects.length > 0 && <button onClick={() => { setSelectedId(null); document.getElementById("idea")?.focus(); }} className="text-xs text-violet hover:text-white">+ {t.newProject}</button>}
                     </div>
                   </div>
