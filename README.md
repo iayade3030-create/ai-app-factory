@@ -1,29 +1,38 @@
-# NEXORA AI
+# NEXORA AI — AI APP FACTORY
 
-An early, runnable NEXORA AI prototype. It currently generates **web-only HTML prototypes** through an OpenAI-compatible provider. Generated output is previewed in a sandboxed iframe and can be downloaded as an `.html` file. Projects are stored in the current browser's local storage.
+NEXORA AI is an evolving AI app-building platform. The current runnable milestone generates **web-only HTML prototypes** through an OpenAI-compatible provider. It previews the result in a sandboxed iframe and lets the user download an `.html` file. Projects are currently stored in the browser that created them.
 
 ## Run locally
 
 1. Install Node.js 20 or newer.
 2. Run `npm install`.
-3. Copy `.env.example` to `.env.local` and set `AI_API_KEY`. Optionally set `AI_BASE_URL` and `AI_MODEL` for another OpenAI-compatible provider.
-4. Run `npm run dev` and open [http://localhost:3000](http://localhost:3000).
+3. Copy `.env.example` to `.env.local` and set `AI_API_KEY`.
+4. Optionally set `AI_BASE_URL` and `AI_MODEL` for another OpenAI-compatible provider.
+5. Run `npm run dev` and open [http://localhost:3000](http://localhost:3000).
 
-The API key is read only by the server route and must never be exposed in a `NEXT_PUBLIC_*` variable. Without a configured key, generation returns an explicit configuration error.
+The API key is read only by the server route. Never expose it in a `NEXT_PUBLIC_*` variable or commit `.env.local`.
 
-## Current scope
+## Current implementation
 
 - Arabic RTL interface with an English toggle.
-- Prompt-based generation through a configurable OpenAI-compatible chat-completions API.
-- Sandboxed web preview, HTML download, and browser-local project history.
-- Prompt validation and explicit error responses.
+- Prompt-based HTML prototype generation.
+- Sandboxed preview and HTML download.
+- Browser-local project history.
+- Request validation, request-size limits, output-size limits, provider timeouts, and generic provider error responses.
+- GitHub Actions checks for linting, TypeScript, and production builds.
 
-User accounts, PostgreSQL persistence, cloud build queues, Android APK/AAB signing, and game/desktop exports are **not implemented**. The app does not execute generated code on the application server or claim that a native build has completed.
+## Not implemented yet
 
-Do not expose this generation endpoint publicly with a provider key until authentication and durable rate limiting are implemented. The current prototype has no user identity or usage quotas.
+Real user accounts, session/JWT authentication, PostgreSQL persistence, durable per-user quotas, cloud build queues, native Android project generation, APK/AAB signing, Godot game generation, and desktop exports are **not implemented**. The app must not claim that a native build has completed.
+
+The generation endpoint still has no end-user authentication or durable distributed rate limiter. Do not expose it publicly with a paid provider key until both are added. The in-memory browser project history is not a backup and does not sync between devices.
+
+See [the Arabic roadmap](docs/ROADMAP_AR.md) for the staged product plan and security requirements.
 
 ## Checks
 
-- `npm run typecheck`
 - `npm run lint`
+- `npm run typecheck`
 - `npm run build`
+
+These checks also run in GitHub Actions on pushes and pull requests.
