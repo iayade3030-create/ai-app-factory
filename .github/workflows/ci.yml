@@ -58,6 +58,9 @@ jobs:
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'Area2D'
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _on_coin_body_entered'
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _reset_level'
+          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'DisplayServer.is_touchscreen_available'
+          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _make_touch_button'
+          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'camera.limit_right'
           STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
             -X POST http://127.0.0.1:3000/api/godot/project \
             -H "Content-Type: application/json" \
