@@ -10,6 +10,25 @@ type AndroidSpec = {
   screens: Array<{ id: string; title: string; components: Array<{ type: string; label: string }> }>;
 };
 
+function isAndroidSpec(value: unknown): value is AndroidSpec {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const spec = value as Record<string, unknown>;
+  if (typeof spec.appName !== "string" || typeof spec.packageId !== "string") return false;
+  if (spec.language !== "ar" && spec.language !== "en") return false;
+  if (typeof spec.primaryColor !== "string" || !/^#[0-9a-f]{6}$/i.test(spec.primaryColor)) return false;
+  if (!Array.isArray(spec.screens) || spec.screens.length < 1 || spec.screens.length > 5) return false;
+  return spec.screens.every((screen) =>
+    typeof screen === "object" && screen !== null && !Array.isArray(screen) &&
+    typeof screen.id === "string" && typeof screen.title === "string" &&
+    Array.isArray(screen.components) && screen.components.length <= 12 &&
+    screen.components.every((component: unknown) =>
+      typeof component === "object" && component !== null && !Array.isArray(component) &&
+      typeof (component as Record<string, unknown>).type === "string" &&
+      typeof (component as Record<string, unknown>).label === "string"
+    )
+  );
+}
+
 type Project = {
   id: string;
   name: string;
@@ -19,6 +38,7 @@ type Project = {
 };
 
 const STORAGE_KEY = "nexora-projects-v1";
+const ANDROID_SPEC_KEY = "nexora-android-spec-v1";
 
 const copy = {
   ar: {
@@ -154,6 +174,16 @@ export default function Home() {
       } catch {
         window.localStorage.removeItem(STORAGE_KEY);
       }
+      try {
+        const savedSpec = window.localStorage.getItem(ANDROID_SPEC_KEY);
+        if (savedSpec) {
+          const parsedSpec: unknown = JSON.parse(savedSpec);
+          if (isAndroidSpec(parsedSpec)) setAndroidSpec(parsedSpec);
+          else window.localStorage.removeItem(ANDROID_SPEC_KEY);
+        }
+      } catch {
+        window.localStorage.removeItem(ANDROID_SPEC_KEY);
+      }
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -164,6 +194,18 @@ export default function Home() {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextProjects));
     } catch {
       setError(language === "ar" ? "تعذّر حفظ المشروع محلياً. قد تكون مساحة التخزين ممتلئة." : "Could not save locally. Browser storage may be full.");
+    }
+  }
+
+  function restoreAndroidSpec() {
+    try {
+      const savedSpec = window.localStorage.getItem(ANDROID_SPEC_KEY);
+      if (!savedSpec) return;
+      const parsedSpec: unknown = JSON.parse(savedSpec);
+      if (isAndroidSpec(parsedSpec)) setAndroidSpec(parsedSpec);
+      else window.localStorage.removeItem(ANDROID_SPEC_KEY);
+    } catch {
+      window.localStorage.removeItem(ANDROID_SPEC_KEY);
     }
   }
 
@@ -185,7 +227,13 @@ export default function Home() {
           throw new Error(message);
         }
         if (typeof result !== "object" || result === null || !("spec" in result) || typeof result.spec !== "object" || result.spec === null) throw new Error(t.apiError);
-        setAndroidSpec(result.spec as AndroidSpec);
+        const generatedSpec = result.spec as AndroidSpec;
+        setAndroidSpec(generatedSpec);
+        try {
+          window.localStorage.setItem(ANDROID_SPEC_KEY, JSON.stringify(generatedSpec));
+        } catch {
+          setError(language === "ar" ? "تم إنشاء المواصفات، لكن تعذّر حفظها على هذا الجهاز." : "The specification was created, but could not be saved on this device.");
+        }
         setSelectedId(null);
         setPrompt("");
         return;
@@ -323,7 +371,7 @@ export default function Home() {
 
                 <div className="mt-9 mb-3 inline-flex rounded-xl border border-line bg-panel p-1">
                   <button type="button" onClick={() => { setMode("web"); setAndroidSpec(null); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "web" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.webMode}</button>
-                  <button type="button" onClick={() => { setMode("android"); setSelectedId(null); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "android" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.androidMode}</button>
+                  <button type="button" onClick={() => { setMode("android"); setSelectedId(null); restoreAndroidSpec(); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "android" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.androidMode}</button>
                 </div>
                 <form onSubmit={createProject} className="overflow-hidden rounded-2xl border border-line bg-panel/90 shadow-[0_22px_80px_rgba(0,0,0,.24)] focus-within:border-violet/50">
                   <label htmlFor="idea" className="block px-5 pt-5 text-sm font-semibold">{t.promptLabel}</label>
