@@ -46,5 +46,6 @@ See [the Arabic roadmap](docs/ROADMAP_AR.md) for the staged product plan and sec
 - `npm run lint`
 - `npm run typecheck`
 - `npm run build`
+- GitHub Actions starts the built app, downloads a generated Godot ZIP, verifies its archive and key files, and checks invalid input rejection.
 
 These checks also run in GitHub Actions on pushes and pull requests.

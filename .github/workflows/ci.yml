@@ -34,3 +34,27 @@ jobs:
         run: npm run typecheck
       - name: Production build
         run: npm run build
+      - name: Smoke test Godot 2D project export
+        run: |
+          npm run start > /tmp/nexora-ci.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/ > /dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl --fail --silent --show-error \
+            -X POST http://127.0.0.1:3000/api/godot/project \
+            -H "Content-Type: application/json" \
+            --data '{"gameName":"NEXORA CI Test"}' \
+            -o /tmp/nexora-godot-starter.zip
+          unzip -t /tmp/nexora-godot-starter.zip
+          unzip -p /tmp/nexora-godot-starter.zip project.godot | grep -q 'run/main_scene="res://Main.tscn"'
+          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _physics_process'
+          STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
+            -X POST http://127.0.0.1:3000/api/godot/project \
+            -H "Content-Type: application/json" \
+            --data '{"gameName":"x"}')
+          test "$STATUS" = "422"
