@@ -228,6 +228,35 @@ export default function Home() {
     URL.revokeObjectURL(url);
   }
 
+  async function downloadAndroidProject() {
+    if (!androidSpec || exportingAndroid) return;
+    setExportingAndroid(true);
+    setError("");
+    try {
+      const response = await fetch("/api/android/project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ spec: androidSpec }),
+      });
+      if (!response.ok) {
+        const result: unknown = await response.json().catch(() => null);
+        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : t.apiError;
+        throw new Error(message);
+      }
+      const archive = await response.blob();
+      const url = URL.createObjectURL(archive);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "nexora-android-project.zip";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.apiError);
+    } finally {
+      setExportingAndroid(false);
+    }
+  }
+
   return (
     <main lang={language} dir={direction} className="min-h-screen">
       <div className="grid-glow pointer-events-none fixed inset-x-0 top-0 h-[470px] opacity-70" />
