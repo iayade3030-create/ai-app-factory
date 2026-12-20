@@ -16,6 +16,42 @@ function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status });
 }
 
+async function readJsonLimited(request: Request): Promise<unknown> {
+  if (!request.body) {
+    throw new Error("EMPTY_BODY");
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+
+      if (totalBytes > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
+}
+
 export async function POST(request: Request) {
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > MAX_BODY_BYTES) {
@@ -24,8 +60,11 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
+    body = await readJsonLimited(request);
+  } catch (error) {
+    if (error instanceof Error && error.message === "BODY_TOO_LARGE") {
+      return jsonError("Request body is too large.", 413);
+    }
     return jsonError("Request body must be valid JSON.", 400);
   }
 
@@ -49,7 +88,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\\/+$/, "");
   const model = process.env.AI_MODEL || "gpt-4o-mini";
 
   try {
@@ -86,7 +125,7 @@ export async function POST(request: Request) {
     }
 
     const html = result?.choices?.[0]?.message?.content?.trim();
-    if (!html || !/<html[\s>]/i.test(html)) {
+    if (!html || !/<html[\\s>]/i.test(html)) {
       return jsonError(
         "The AI provider returned an invalid project document. Please try again.",
         502,
