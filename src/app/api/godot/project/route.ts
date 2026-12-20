@@ -57,6 +57,34 @@ function makeZip(files: Array<{ name: string; content: string }>): Buffer {
   return Buffer.concat([...local, directory, end]);
 }
 
+async function readLimitedJson(request: Request): Promise<unknown> {
+  if (!request.body) throw new Error("EMPTY_BODY");
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 2048) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
+}
+
 function safeGameName(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const cleaned = value.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").slice(0, 40);
@@ -67,7 +95,14 @@ export async function POST(request: Request) {
   const length = Number(request.headers.get("content-length") || 0);
   if (length > 2048) return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
   let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 }); }
+  try {
+    body = await readLimitedJson(request);
+  } catch (cause) {
+    if (cause instanceof Error && cause.message === "BODY_TOO_LARGE") {
+      return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
+    }
+    return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 });
+  }
   const gameName = safeGameName(typeof body === "object" && body !== null ? (body as Record<string, unknown>).gameName : null);
   if (!gameName) return NextResponse.json({ error: "Enter a game name between 2 and 40 characters." }, { status: 422 });
 
