@@ -137,7 +137,7 @@ export async function POST(request: Request) {
     "var score_label: Label",
     "var message_label: Label",
     "var coin_nodes: Array[Area2D] = []",
-    "var hazard_nodes: Array[Area2D] = [],
+    "var hazard_nodes: Array[Area2D] = []",
     "var finished := false",
     "",
     "func _ready() -> void:",
