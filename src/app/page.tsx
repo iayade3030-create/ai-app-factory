@@ -39,6 +39,7 @@ const copy = {
     screensLabel: "الشاشات",
     componentsLabel: "العناصر",
     downloadAndroid: "تنزيل مشروع Android",
+    downloadAndroidSpec: "تنزيل مواصفات APK",
     exportingAndroid: "جارٍ تجهيز ملفات Android...",
     placeholder: "مثال: تطبيق لإدارة المهام اليومية باللغة العربية، بواجهة هادئة وقائمة مهام قابلة للتأشير...",
     create: "أنشئ مشروعي",
@@ -82,6 +83,7 @@ const copy = {
     screensLabel: "Screens",
     componentsLabel: "Components",
     downloadAndroid: "Download Android project",
+    downloadAndroidSpec: "Download APK spec",
     exportingAndroid: "Preparing Android files...",
     placeholder: "Example: A calm daily task manager with a checklist, progress indicator, and a warm color palette...",
     create: "Create my project",
@@ -228,6 +230,17 @@ export default function Home() {
     URL.revokeObjectURL(url);
   }
 
+  function downloadAndroidSpec() {
+    if (!androidSpec) return;
+    const file = new Blob([JSON.stringify(androidSpec, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "nexora-android-spec.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function downloadAndroidProject() {
     if (!androidSpec || exportingAndroid) return;
     setExportingAndroid(true);
@@ -355,7 +368,7 @@ export default function Home() {
                     <p className="mt-1 text-xs text-slate-500">{mode === "android" ? t.androidPreviewNote : t.previewNote}</p>
                   </div>
                   {selectedProject && <button onClick={() => downloadProject(selectedProject)} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.download}</button>}
-                  {androidSpec && <button onClick={downloadAndroidProject} disabled={exportingAndroid} className="rounded-lg border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet transition hover:bg-violet/20 disabled:opacity-50">{exportingAndroid ? t.exportingAndroid : t.downloadAndroid}</button>}
+                  {androidSpec && <div className="flex flex-wrap gap-2"><button onClick={downloadAndroidSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.downloadAndroidSpec}</button><button onClick={downloadAndroidProject} disabled={exportingAndroid} className="rounded-lg border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet transition hover:bg-violet/20 disabled:opacity-50">{exportingAndroid ? t.exportingAndroid : t.downloadAndroid}</button></div>}
                 </div>
                 <div className="overflow-hidden rounded-2xl border border-line bg-[#11141d] shadow-[0_24px_70px_rgba(0,0,0,.25)]">
                   <div className="flex h-11 items-center gap-2 border-b border-line px-4">
