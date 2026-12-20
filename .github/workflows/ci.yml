@@ -53,6 +53,11 @@ jobs:
           unzip -t /tmp/nexora-godot-starter.zip
           unzip -p /tmp/nexora-godot-starter.zip project.godot | grep -q 'run/main_scene="res://Main.tscn"'
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _physics_process'
+          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'CharacterBody2D'
+          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'StaticBody2D'
+          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'Area2D'
+          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _on_coin_body_entered'
+          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _reset_level'
           STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
             -X POST http://127.0.0.1:3000/api/godot/project \
             -H "Content-Type: application/json" \
