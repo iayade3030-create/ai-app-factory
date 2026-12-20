@@ -40,6 +40,9 @@ const copy = {
     componentsLabel: "العناصر",
     downloadAndroid: "تنزيل مشروع Android",
     downloadAndroidSpec: "تنزيل مواصفات APK",
+    apkGuideTitle: "كيف تحصل على APK مخصص؟",
+    apkGuideBody: "نزّل ملف المواصفات، ثم افتح سير عمل Android في GitHub واختر Run workflow والصق محتوى JSON في android_spec. بعد نجاح البناء نزّل nexora-android-custom-debug. يتطلب ذلك صلاحية تشغيل Actions في المستودع؛ الملف الناتج نسخة Debug غير موقعة.",
+    apkGuideOpen: "فتح سير عمل بناء APK",
     exportingAndroid: "جارٍ تجهيز ملفات Android...",
     placeholder: "مثال: تطبيق لإدارة المهام اليومية باللغة العربية، بواجهة هادئة وقائمة مهام قابلة للتأشير...",
     create: "أنشئ مشروعي",
@@ -84,6 +87,9 @@ const copy = {
     componentsLabel: "Components",
     downloadAndroid: "Download Android project",
     downloadAndroidSpec: "Download APK spec",
+    apkGuideTitle: "How to get a custom APK",
+    apkGuideBody: "Download the specification, open the Android workflow in GitHub, choose Run workflow, and paste the JSON contents into android_spec. After a successful build, download nexora-android-custom-debug. Repository Actions access is required; this is an unsigned debug build.",
+    apkGuideOpen: "Open APK build workflow",
     exportingAndroid: "Preparing Android files...",
     placeholder: "Example: A calm daily task manager with a checklist, progress indicator, and a warm color palette...",
     create: "Create my project",
@@ -397,6 +403,11 @@ export default function Home() {
                             </div>
                           ))}
                         </div>
+                      </div>
+                      <div className="mt-5 rounded-xl border border-violet/20 bg-violet/[0.06] p-4">
+                        <h3 className="text-sm font-semibold text-slate-200">{t.apkGuideTitle}</h3>
+                        <p className="mt-2 text-xs leading-6 text-slate-400">{t.apkGuideBody}</p>
+                        <a href="https://github.com/iayade3030-create/ai-app-factory/actions/workflows/android-apk.yml" target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-lg border border-violet/40 px-3 py-2 text-xs font-medium text-violet transition hover:bg-violet/10">{t.apkGuideOpen} ↗</a>
                       </div>
                     </div>
                   ) : (
