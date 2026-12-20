@@ -66,6 +66,8 @@ const copy = {
     apkGuideBody: "نزّل ملف المواصفات، ثم افتح سير عمل Android في GitHub واختر Run workflow والصق محتوى JSON في android_spec. بعد نجاح البناء نزّل nexora-android-custom-debug. يتطلب ذلك صلاحية تشغيل Actions في المستودع؛ الملف الناتج نسخة Debug غير موقعة.",
     apkGuideOpen: "فتح سير عمل بناء APK",
     exportingAndroid: "جارٍ تجهيز ملفات Android...",
+    godotStarter: "تنزيل لعبة Godot 2D تجريبية",
+    exportingGodot: "جارٍ تجهيز مشروع اللعبة...",
     placeholder: "مثال: تطبيق لإدارة المهام اليومية باللغة العربية، بواجهة هادئة وقائمة مهام قابلة للتأشير...",
     create: "أنشئ مشروعي",
     generating: "جارٍ إنشاء النموذج...",
@@ -121,6 +123,8 @@ const copy = {
     apkGuideBody: "Download the specification, open the Android workflow in GitHub, choose Run workflow, and paste the JSON contents into android_spec. After a successful build, download nexora-android-custom-debug. Repository Actions access is required; this is an unsigned debug build.",
     apkGuideOpen: "Open APK build workflow",
     exportingAndroid: "Preparing Android files...",
+    godotStarter: "Download Godot 2D game starter",
+    exportingGodot: "Preparing game project...",
     placeholder: "Example: A calm daily task manager with a checklist, progress indicator, and a warm color palette...",
     create: "Create my project",
     generating: "Generating prototype...",
@@ -160,6 +164,7 @@ export default function Home() {
   const [androidSpec, setAndroidSpec] = useState<AndroidSpec | null>(null);
   const [activeAndroidScreen, setActiveAndroidScreen] = useState(0);
   const [exportingAndroid, setExportingAndroid] = useState(false);
+  const [exportingGodot, setExportingGodot] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -369,6 +374,36 @@ export default function Home() {
     URL.revokeObjectURL(url);
   }
 
+  async function downloadGodotStarter() {
+    if (exportingGodot) return;
+    setExportingGodot(true);
+    setError("");
+    try {
+      const gameName = prompt.trim().slice(0, 40) || (language === "ar" ? "مغامرة نكسورا" : "NEXORA Adventure");
+      const response = await fetch("/api/godot/project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gameName }),
+      });
+      if (!response.ok) {
+        const result: unknown = await response.json().catch(() => null);
+        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : t.apiError;
+        throw new Error(message);
+      }
+      const archive = await response.blob();
+      const url = URL.createObjectURL(archive);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "nexora-godot-2d-starter.zip";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.apiError);
+    } finally {
+      setExportingGodot(false);
+    }
+  }
+
   async function downloadAndroidProject() {
     if (!androidSpec || exportingAndroid) return;
     setExportingAndroid(true);
@@ -502,6 +537,7 @@ export default function Home() {
                     <h2 className="text-sm font-semibold">{t.previewTitle}</h2>
                     <p className="mt-1 text-xs text-slate-500">{mode === "android" ? t.androidPreviewNote : t.previewNote}</p>
                   </div>
+                  <button type="button" onClick={downloadGodotStarter} disabled={exportingGodot} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50 disabled:opacity-50">{exportingGodot ? t.exportingGodot : t.godotStarter}</button>
                   {selectedProject && <button onClick={() => downloadProject(selectedProject)} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.download}</button>}
                   {androidSpec && <div className="flex flex-wrap gap-2"><button onClick={downloadAndroidSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.downloadAndroidSpec}</button><button onClick={downloadAndroidProject} disabled={exportingAndroid} className="rounded-lg border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet transition hover:bg-violet/20 disabled:opacity-50">{exportingAndroid ? t.exportingAndroid : t.downloadAndroid}</button></div>}
                 </div>

@@ -22,13 +22,14 @@ The API key is read only by the server route. Never expose it in a `NEXT_PUBLIC_
 - GitHub Actions checks for linting, TypeScript, and production builds.
 - A minimal native Kotlin Android starter project under `templates/android`.
 - An Android mode that converts prompts into validated app specifications (1–5 screens and a fixed set of safe UI components).
+- A downloadable Godot 4 2D starter game ZIP with keyboard movement, jumping, collectible coins, and a simple drawn scene. This is a starter template, not AI-generated full games.
 - Native Kotlin project ZIP export from the validated specification, ready to open in Android Studio.
 - An Android GitHub Actions workflow that compiles a representative project generated through the real `/api/android/project` endpoint.
 - Optional manual APK builds from a supplied validated Android specification using the workflow's `android_spec` input. The custom APK is uploaded as a short-lived debug artifact.
 
 ## Not implemented yet
 
-Real user accounts, session/JWT authentication, PostgreSQL persistence, durable per-user quotas, cloud build queues, automatic on-demand builds for each end user, APK/AAB signing, Godot game generation, and desktop exports are **not implemented**. Manual custom APK builds require repository Actions access and are not a user-facing build service.
+Real user accounts, session/JWT authentication, PostgreSQL persistence, durable per-user quotas, cloud build queues, automatic on-demand builds for each end user, APK/AAB signing, full AI-driven Godot game generation, advanced 3D games, and desktop exports are **not implemented**. The current Godot feature is only a small 2D starter template. Manual custom APK builds require repository Actions access and are not a user-facing build service.
 
 The generation endpoints still have no end-user authentication or durable distributed rate limiter. Do not expose them publicly with a paid provider key until both are added. The in-browser project history is not a backup and does not sync between devices.
 
