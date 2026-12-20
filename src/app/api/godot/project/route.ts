@@ -121,7 +121,7 @@ export async function POST(request: Request) {
     "[gd_scene load_steps=2 format=3]", "",
     '[ext_resource type="Script" path="res://main.gd" id="1"]', "",
     '[node name="Nexora2D" type="Node2D"]', 'script = ExtResource("1")', ""
-  ].join("\\n");
+  ].join("\n");
 
   const script = [
     "extends Node2D", "",
@@ -268,7 +268,7 @@ export async function POST(request: Request) {
     "    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:",
     "        _reset_level()",
     ""
-  ].join("\\n");
+  ].join("\n");
 
   const readme = [
     "# " + gameName, "",
@@ -284,7 +284,7 @@ export async function POST(request: Request) {
     "- Restart: R.",
     "- Collect all four coins to complete the level.", "",
     "This starter uses CharacterBody2D player movement, StaticBody2D platforms, Area2D coin pickups, collision shapes, a following camera, score HUD, fall recovery, and restart. It remains a template with simple generated shapes; custom art, audio, multiple levels, and touch controls are not included yet.", ""
-  ].join("\\n");
+  ].join("\n");
 
   const archive = makeZip([
     { name: "project.godot", content: project },
