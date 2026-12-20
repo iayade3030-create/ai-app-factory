@@ -21,19 +21,19 @@ The API key is read only by the server route. Never expose it in a `NEXT_PUBLIC_
 - Request validation, request-size limits, output-size limits, provider timeouts, and generic provider error responses.
 - GitHub Actions checks for linting, TypeScript, and production builds.
 - A minimal native Kotlin Android starter project under `templates/android`.
-- A manual GitHub Actions workflow that builds a **starter debug APK** and uploads it as a short-lived artifact.
 - An Android mode that converts prompts into validated app specifications (1–5 screens and a fixed set of safe UI components).
 - Native Kotlin project ZIP export from the validated specification, ready to open in Android Studio.
+- An Android GitHub Actions workflow that builds both the fixed starter and a representative project generated through the real `/api/android/project` endpoint. The generated project is compiled with Gradle and Android SDK; both debug APKs are uploaded as short-lived artifacts.
 
 ## Not implemented yet
 
-Real user accounts, session/JWT authentication, PostgreSQL persistence, durable per-user quotas, cloud build queues, automatic server-side builds of generated Android projects, APK/AAB signing, Godot game generation, and desktop exports are **not implemented**. The Android source ZIP is generated from a constrained UI specification, but the generated project is not yet compiled or tested automatically by the platform. The existing Android workflow still builds only the fixed starter template.
+Real user accounts, session/JWT authentication, PostgreSQL persistence, durable per-user quotas, cloud build queues, automatic on-demand builds for each end user, APK/AAB signing, Godot game generation, and desktop exports are **not implemented**. The CI workflow proves that a representative generated Android project can compile; it is not a user-facing build service and does not build arbitrary user projects on demand.
 
-The generation endpoint still has no end-user authentication or durable distributed rate limiter. Do not expose it publicly with a paid provider key until both are added. The in-memory browser project history is not a backup and does not sync between devices.
+The generation endpoints still have no end-user authentication or durable distributed rate limiter. Do not expose them publicly with a paid provider key until both are added. The in-browser project history is not a backup and does not sync between devices.
 
 To export a prompt-generated Android source project, select **Android app** in the workspace, describe the app, then choose **Download Android project**. Open the ZIP contents as a project in Android Studio and build it locally. This downloads source code, not an APK.
 
-To test the starter APK pipeline, open **Actions → Android APK (starter) → Run workflow** on the `feat/android-starter-clean` branch. Download the `nexora-android-starter-debug` artifact from the completed run. This is a debug build for testing, not a signed production release.
+To inspect the automated Android build, open [the Android APK workflow](https://github.com/iayade3030-create/ai-app-factory/actions/workflows/android-apk.yml). A successful run uploads `nexora-android-starter-debug` and `nexora-android-generated-smoke-test` artifacts for seven days. These are unsigned debug builds for testing, not production releases.
 
 See [the Arabic roadmap](docs/ROADMAP_AR.md) for the staged product plan and security requirements.
 
