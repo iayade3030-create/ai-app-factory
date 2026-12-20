@@ -34,6 +34,8 @@ The generation endpoints still have no end-user authentication or durable distri
 
 To export a prompt-generated Android source project, select **Android app** in the workspace, describe the app, then choose **Download Android project**. Open the ZIP contents as a project in Android Studio and build it locally. This downloads source code, not an APK.
 
+To prepare a custom debug APK, generate an Android specification and choose **Download APK spec**. Open the linked Android APK workflow, choose **Run workflow**, and paste the JSON file contents into `android_spec`. When the run succeeds, download `nexora-android-custom-debug` from its artifacts. This manual path requires repository Actions access and produces an unsigned debug APK; it is not an automatic public build service.
+
 For an authorized repository collaborator to build a custom debug APK: open [the Android APK workflow](https://github.com/iayade3030-create/ai-app-factory/actions/workflows/android-apk.yml), choose **Run workflow**, and paste the raw JSON Android specification object (the `spec` value returned by `/api/android/spec`) into the optional `android_spec` field. The specification must fit the API's 16 KB request limit and pass server validation. Download `nexora-android-custom-debug` from the completed run. It is an unsigned debug APK for testing, not a production release. Leaving the field empty runs only the starter and representative smoke-test builds.
 
 See [the Arabic roadmap](docs/ROADMAP_AR.md) for the staged product plan and security requirements.
