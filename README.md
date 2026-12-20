@@ -22,7 +22,7 @@ The API key is read only by the server route. Never expose it in a `NEXT_PUBLIC_
 - GitHub Actions checks for linting, TypeScript, and production builds.
 - A minimal native Kotlin Android starter project under `templates/android`.
 - An Android mode that converts prompts into validated app specifications (1–5 screens and a fixed set of safe UI components).
-- A downloadable Godot 4 2D starter game ZIP with keyboard movement, jumping, collectible coins, and a simple drawn scene. This is a starter template, not AI-generated full games.
+- A downloadable Godot 4 2D platformer starter ZIP with physics-based movement, collidable platforms, collectible coins, score HUD, restart, and touchscreen controls on compatible devices. This is a starter template, not AI-generated full games.
 - Native Kotlin project ZIP export from the validated specification, ready to open in Android Studio.
 - An Android GitHub Actions workflow that compiles a representative project generated through the real `/api/android/project` endpoint.
 - Optional manual APK builds from a supplied validated Android specification using the workflow's `android_spec` input. The custom APK is uploaded as a short-lived debug artifact.
