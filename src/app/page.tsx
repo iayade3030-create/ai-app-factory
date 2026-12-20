@@ -38,6 +38,8 @@ const copy = {
     packageIdLabel: "معرّف الحزمة",
     screensLabel: "الشاشات",
     componentsLabel: "العناصر",
+    downloadAndroid: "تنزيل مشروع Android",
+    exportingAndroid: "جارٍ تجهيز ملفات Android...",
     placeholder: "مثال: تطبيق لإدارة المهام اليومية باللغة العربية، بواجهة هادئة وقائمة مهام قابلة للتأشير...",
     create: "أنشئ مشروعي",
     generating: "جارٍ إنشاء النموذج...",
@@ -79,6 +81,8 @@ const copy = {
     packageIdLabel: "Package ID",
     screensLabel: "Screens",
     componentsLabel: "Components",
+    downloadAndroid: "Download Android project",
+    exportingAndroid: "Preparing Android files...",
     placeholder: "Example: A calm daily task manager with a checklist, progress indicator, and a warm color palette...",
     create: "Create my project",
     generating: "Generating prototype...",
@@ -110,6 +114,7 @@ export default function Home() {
   const [prompt, setPrompt] = useState("");
   const [mode, setMode] = useState<"web" | "android">("web");
   const [androidSpec, setAndroidSpec] = useState<AndroidSpec | null>(null);
+  const [exportingAndroid, setExportingAndroid] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -321,6 +326,7 @@ export default function Home() {
                     <p className="mt-1 text-xs text-slate-500">{mode === "android" ? t.androidPreviewNote : t.previewNote}</p>
                   </div>
                   {selectedProject && <button onClick={() => downloadProject(selectedProject)} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.download}</button>}
+                  {androidSpec && <button onClick={downloadAndroidProject} disabled={exportingAndroid} className="rounded-lg border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet transition hover:bg-violet/20 disabled:opacity-50">{exportingAndroid ? t.exportingAndroid : t.downloadAndroid}</button>}
                 </div>
                 <div className="overflow-hidden rounded-2xl border border-line bg-[#11141d] shadow-[0_24px_70px_rgba(0,0,0,.25)]">
                   <div className="flex h-11 items-center gap-2 border-b border-line px-4">
