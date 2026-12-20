@@ -1,0 +1,299 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+
+type Project = {
+  id: string;
+  name: string;
+  prompt: string;
+  html: string;
+  updatedAt: string;
+};
+
+const STORAGE_KEY = "nexora-projects-v1";
+
+const copy = {
+  ar: {
+    navWorkspace: "مساحة العمل",
+    navProjects: "مشاريعي",
+    navSettings: "الإعدادات",
+    available: "استوديو الذكاء الاصطناعي",
+    headingOne: "فكرتك تستحق أن",
+    headingTwo: "تصبح حقيقة.",
+    intro: "صف ما تريد بناءه، وسنحوّل فكرتك إلى نموذج ويب يمكنك معاينته وتنزيله.",
+    promptLabel: "ما الذي تريد ابتكاره؟",
+    placeholder: "مثال: تطبيق لإدارة المهام اليومية باللغة العربية، بواجهة هادئة وقائمة مهام قابلة للتأشير...",
+    create: "أنشئ مشروعي",
+    generating: "جارٍ إنشاء النموذج...",
+    promptHint: "اكتب وصفاً واضحاً بالعربية أو الإنجليزية.",
+    projectCount: "مشاريعك",
+    emptyTitle: "مساحة العمل تبدأ بفكرة",
+    emptyDescription: "أنشئ نموذجك الأول وسيظهر هنا محفوظاً على هذا الجهاز.",
+    preview: "معاينة",
+    download: "تنزيل HTML",
+    newProject: "مشروع جديد",
+    previewTitle: "معاينة النموذج",
+    previewNote: "هذه معاينة HTML تعمل داخل إطار معزول. لم يتم بناء APK.",
+    noPreview: "أنشئ مشروعاً لعرض المعاينة",
+    savedLocally: "محفوظ على هذا الجهاز",
+    stagesTitle: "ما الذي يعمل الآن؟",
+    stageOne: "إنشاء نموذج ويب عبر مزود AI متوافق مع OpenAI",
+    stageTwo: "معاينة معزولة وتنزيل ملف HTML",
+    stageThree: "مشاريع محفوظة في هذا المتصفح فقط",
+    laterTitle: "يتطلب ربط خدمات",
+    laterBody: "تسجيل الحسابات، تخزين PostgreSQL، إنشاء APK/AAB وبناء الألعاب غير مفعّلة بعد. لن نعرض وظائف البناء على أنها مكتملة.",
+    apiError: "تعذّر إنشاء المشروع.",
+    nameFallback: "مشروع جديد",
+    language: "English",
+  },
+  en: {
+    navWorkspace: "Workspace",
+    navProjects: "My projects",
+    navSettings: "Settings",
+    available: "AI APP STUDIO",
+    headingOne: "Your idea deserves",
+    headingTwo: "to become real.",
+    intro: "Describe what you want to build and turn it into a web prototype you can preview and download.",
+    promptLabel: "What do you want to create?",
+    placeholder: "Example: A calm daily task manager with a checklist, progress indicator, and a warm color palette...",
+    create: "Create my project",
+    generating: "Generating prototype...",
+    promptHint: "Describe your idea in Arabic or English.",
+    projectCount: "Your projects",
+    emptyTitle: "Your workspace starts with an idea",
+    emptyDescription: "Create your first prototype and it will be saved in this browser.",
+    preview: "Preview",
+    download: "Download HTML",
+    newProject: "New project",
+    previewTitle: "Prototype preview",
+    previewNote: "Isolated HTML preview. No APK has been built.",
+    noPreview: "Create a project to see its preview",
+    savedLocally: "Saved on this device",
+    stagesTitle: "Available now",
+    stageOne: "Generate a web prototype through an OpenAI-compatible AI provider",
+    stageTwo: "Sandboxed preview and HTML download",
+    stageThree: "Projects saved in this browser only",
+    laterTitle: "External services required",
+    laterBody: "Accounts, PostgreSQL storage, APK/AAB builds, and game builds are not enabled yet. Build features are not presented as complete.",
+    apiError: "Could not create the project.",
+    nameFallback: "Untitled project",
+    language: "العربية",
+  },
+};
+
+export default function Home() {
+  const [language, setLanguage] = useState<"ar" | "en">("ar");
+  const [prompt, setPrompt] = useState("");
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const t = copy[language];
+  const direction = language === "ar" ? "rtl" : "ltr";
+  const selectedProject = useMemo(
+    () => projects.find((project) => project.id === selectedId) ?? null,
+    [projects, selectedId],
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (!saved) return;
+        const parsed: unknown = JSON.parse(saved);
+        if (!Array.isArray(parsed)) return;
+        const validProjects = parsed.filter(
+          (project): project is Project =>
+            typeof project?.id === "string" &&
+            typeof project?.name === "string" &&
+            typeof project?.prompt === "string" &&
+            typeof project?.html === "string" &&
+            typeof project?.updatedAt === "string",
+        );
+        setProjects(validProjects);
+        if (validProjects.length) setSelectedId(validProjects[0].id);
+      } catch {
+        window.localStorage.removeItem(STORAGE_KEY);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  function persistProjects(nextProjects: Project[]) {
+    setProjects(nextProjects);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextProjects));
+    } catch {
+      setError(language === "ar" ? "تعذّر حفظ المشروع محلياً. قد تكون مساحة التخزين ممتلئة." : "Could not save locally. Browser storage may be full.");
+    }
+  }
+
+  async function createProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
+            ? result.error
+            : t.apiError;
+        throw new Error(message);
+      }
+      if (typeof result !== "object" || result === null || !("html" in result) || typeof result.html !== "string") {
+        throw new Error(t.apiError);
+      }
+
+      const title = prompt.trim().replace(/\s+/g, " ").slice(0, 44) || t.nameFallback;
+      const project: Project = {
+        id: crypto.randomUUID(),
+        name: title,
+        prompt: prompt.trim(),
+        html: result.html,
+        updatedAt: new Date().toISOString(),
+      };
+      persistProjects([project, ...projects]);
+      setSelectedId(project.id);
+      setPrompt("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.apiError);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function downloadProject(project: Project) {
+    const file = new Blob([project.html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${project.name.replace(/[^a-z0-9\u0600-\u06ff-]+/gi, "-").slice(0, 48) || "nexora-project"}.html`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <main lang={language} dir={direction} className="min-h-screen">
+      <div className="grid-glow pointer-events-none fixed inset-x-0 top-0 h-[470px] opacity-70" />
+      <div className="relative mx-auto flex min-h-screen max-w-[1500px]">
+        <aside className={`hidden w-[245px] shrink-0 border-line px-5 py-7 lg:flex lg:flex-col ${language === "ar" ? "border-l" : "border-r"}`}>
+          <a href="#" className="flex items-center gap-3 px-2">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet text-lg font-black text-white shadow-[0_0_30px_rgba(146,116,255,.32)]">N</span>
+            <span className="text-[17px] font-bold tracking-wide">NEXORA <span className="text-violet">AI</span></span>
+          </a>
+          <div className="mt-12 space-y-2">
+            <div className="rounded-xl border border-violet/20 bg-violet/10 px-4 py-3 text-sm font-medium text-white">✳　{t.navWorkspace}</div>
+            <div className="rounded-xl px-4 py-3 text-sm text-slate-400">▦　{t.navProjects} <span className="float-left rounded-full bg-white/5 px-2 py-0.5 text-xs">{projects.length}</span></div>
+            <div className="rounded-xl px-4 py-3 text-sm text-slate-500">⚙　{t.navSettings}</div>
+          </div>
+          <div className="mt-auto rounded-2xl border border-line bg-panel/70 p-4">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><span className="h-2 w-2 rounded-full bg-mint" />{t.stagesTitle}</div>
+            <p className="text-xs leading-6 text-slate-400">{t.stageOne}<br />{t.stageTwo}<br />{t.stageThree}</p>
+            <div className="mt-4 border-t border-line pt-3 text-xs leading-5 text-amber-200/80">{t.laterTitle}<br /><span className="text-slate-500">{t.laterBody}</span></div>
+          </div>
+          <div className="mt-4 px-2 text-xs text-slate-600">NEXORA AI · Preview v0.1</div>
+        </aside>
+
+        <section className="min-w-0 flex-1">
+          <header className="flex h-[76px] items-center justify-between border-b border-line px-5 sm:px-8">
+            <div className="flex items-center gap-3 lg:hidden">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet font-bold">N</span>
+              <span className="font-bold">NEXORA <span className="text-violet">AI</span></span>
+            </div>
+            <div className="hidden text-sm text-slate-500 lg:block">{t.navWorkspace} <span className="mx-2 text-slate-700">/</span> <span className="text-slate-200">{t.available}</span></div>
+            <div className="ms-auto flex items-center gap-3">
+              <span className="hidden rounded-full border border-line px-3 py-1.5 text-xs text-slate-400 sm:inline">{t.savedLocally}</span>
+              <button onClick={() => setLanguage(language === "ar" ? "en" : "ar")} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/60 hover:text-white">{t.language}</button>
+              <div className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-panel text-sm text-violet">N</div>
+            </div>
+          </header>
+
+          <div className="grid min-h-[calc(100vh-77px)] xl:grid-cols-[minmax(0,1.05fr)_minmax(380px,.95fr)]">
+            <div className="px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
+              <div className="mx-auto max-w-[690px]">
+                <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-violet/20 bg-violet/[0.08] px-3 py-1.5 text-[11px] font-semibold tracking-[.13em] text-violet"><span className="h-1.5 w-1.5 rounded-full bg-mint" />{t.available}</div>
+                <h1 className="text-[38px] font-bold leading-[1.25] tracking-[-.04em] sm:text-[52px]">
+                  {t.headingOne}<br /><span className="bg-gradient-to-l from-[#c2b5ff] via-violet to-[#63ddc0] bg-clip-text text-transparent">{t.headingTwo}</span>
+                </h1>
+                <p className="mt-5 max-w-lg text-sm leading-7 text-slate-400">{t.intro}</p>
+
+                <form onSubmit={createProject} className="mt-9 overflow-hidden rounded-2xl border border-line bg-panel/90 shadow-[0_22px_80px_rgba(0,0,0,.24)] focus-within:border-violet/50">
+                  <label htmlFor="idea" className="block px-5 pt-5 text-sm font-semibold">{t.promptLabel}</label>
+                  <textarea id="idea" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} required minLength={8} rows={5} placeholder={t.placeholder} className="w-full resize-y bg-transparent px-5 py-4 text-sm leading-7 text-slate-200 outline-none placeholder:text-slate-600" />
+                  <div className="flex flex-col gap-3 border-t border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <span className="text-xs text-slate-500">{t.promptHint} <span className="ms-2 text-slate-700">{prompt.length}/4000</span></span>
+                    <button disabled={busy || prompt.trim().length < 8} className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#a18aff] disabled:cursor-not-allowed disabled:opacity-50">
+                      {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />{t.generating}</> : <>{t.create}<span aria-hidden="true">↗</span></>}
+                    </button>
+                  </div>
+                  {error && <p role="alert" className="border-t border-red-500/20 bg-red-500/5 px-5 py-3 text-sm text-red-300">{error}</p>}
+                </form>
+
+                <div className="mt-10">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h2 className="text-sm font-semibold">{t.projectCount} <span className="ms-1 text-slate-500">({projects.length})</span></h2>
+                    {projects.length > 0 && <button onClick={() => { setSelectedId(null); document.getElementById("idea")?.focus(); }} className="text-xs text-violet hover:text-white">+ {t.newProject}</button>}
+                  </div>
+                  {projects.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-line px-5 py-8 text-center">
+                      <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.04] text-lg text-violet">✳</div>
+                      <p className="text-sm font-medium text-slate-300">{t.emptyTitle}</p>
+                      <p className="mt-2 text-xs text-slate-500">{t.emptyDescription}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {projects.map((project) => (
+                        <div key={project.id} className={`flex items-center gap-3 rounded-xl border p-3 transition ${selectedId === project.id ? "border-violet/30 bg-violet/[0.07]" : "border-line bg-panel/50"}`}>
+                          <button onClick={() => setSelectedId(project.id)} className="min-w-0 flex-1 text-start">
+                            <span className="block truncate text-sm font-medium">{project.name}</span>
+                            <span className="mt-1 block text-xs text-slate-500">{new Date(project.updatedAt).toLocaleDateString(language === "ar" ? "ar" : "en")}</span>
+                          </button>
+                          <button onClick={() => downloadProject(project)} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50">{t.download}</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="mt-8 rounded-xl border border-line/80 bg-white/[0.02] p-4 text-xs leading-6 text-slate-500 lg:hidden"><span className="font-semibold text-amber-200/80">{t.laterTitle} · </span>{t.laterBody}</div>
+              </div>
+            </div>
+
+            <div className="border-t border-line bg-[#0b0d14]/70 p-5 sm:p-8 xl:border-t-0 xl:border-s xl:p-8">
+              <div className="mx-auto max-w-[680px] xl:sticky xl:top-8">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-semibold">{t.previewTitle}</h2>
+                    <p className="mt-1 text-xs text-slate-500">{t.previewNote}</p>
+                  </div>
+                  {selectedProject && <button onClick={() => downloadProject(selectedProject)} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.download}</button>}
+                </div>
+                <div className="overflow-hidden rounded-2xl border border-line bg-[#11141d] shadow-[0_24px_70px_rgba(0,0,0,.25)]">
+                  <div className="flex h-11 items-center gap-2 border-b border-line px-4">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#ff6c63]" /><span className="h-2.5 w-2.5 rounded-full bg-[#f7c75e]" /><span className="h-2.5 w-2.5 rounded-full bg-[#51d48b]" />
+                    <div className="mx-auto max-w-[55%] truncate rounded-md bg-black/20 px-8 py-1 text-[10px] text-slate-600">{selectedProject?.name ?? "preview.nexora.ai"}</div>
+                  </div>
+                  {selectedProject ? (
+                    <iframe title={t.previewTitle} sandbox="allow-scripts" srcDoc={selectedProject.html} className="h-[520px] w-full border-0 sm:h-[620px]" />
+                  ) : (
+                    <div className="flex h-[420px] flex-col items-center justify-center px-8 text-center sm:h-[520px]">
+                      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-violet/20 bg-violet/[0.08] text-2xl text-violet">⌘</div>
+                      <p className="text-sm text-slate-400">{t.noPreview}</p>
+                      <div className="mt-6 h-1 w-20 overflow-hidden rounded-full bg-line"><div className="h-full w-1/2 rounded-full bg-violet/70" /></div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
