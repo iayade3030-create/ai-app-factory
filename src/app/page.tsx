@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 
 type AndroidSpec = {
   appName: string;
@@ -77,6 +77,10 @@ const copy = {
     download: "تنزيل HTML",
     deleteProject: "حذف",
     confirmDelete: "هل تريد حذف هذا المشروع نهائياً من هذا الجهاز؟",
+    exportBackup: "نسخ احتياطي",
+    importBackup: "استعادة نسخة",
+    backupDone: "تم استيراد المشاريع بنجاح.",
+    backupInvalid: "ملف النسخة الاحتياطية غير صالح أو حجمه كبير.",
     newProject: "مشروع جديد",
     previewTitle: "معاينة النموذج",
     previewNote: "هذه معاينة HTML تعمل داخل إطار معزول. لم يتم بناء APK.",
@@ -128,6 +132,10 @@ const copy = {
     download: "Download HTML",
     deleteProject: "Delete",
     confirmDelete: "Permanently delete this project from this device?",
+    exportBackup: "Export backup",
+    importBackup: "Import backup",
+    backupDone: "Projects imported successfully.",
+    backupInvalid: "The backup file is invalid or too large.",
     newProject: "New project",
     previewTitle: "Prototype preview",
     previewNote: "Isolated HTML preview. No APK has been built.",
@@ -156,6 +164,7 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const t = copy[language];
   const direction = language === "ar" ? "rtl" : "ltr";
   const selectedProject = useMemo(
@@ -284,6 +293,45 @@ export default function Home() {
     }
   }
 
+  function exportBackup() {
+    const file = new Blob([JSON.stringify({ version: 1, projects }, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "nexora-projects-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importBackup(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > 5_000_000) { setError(t.backupInvalid); return; }
+    void file.text().then((raw) => {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("INVALID_BACKUP");
+      const data = parsed as Record<string, unknown>;
+      if (data.version !== 1 || !Array.isArray(data.projects) || data.projects.length > 100) throw new Error("INVALID_BACKUP");
+      const imported = data.projects.filter((project): project is Project => {
+        if (typeof project !== "object" || project === null || Array.isArray(project)) return false;
+        const item = project as Record<string, unknown>;
+        return typeof item.id === "string" && typeof item.name === "string" &&
+          typeof item.prompt === "string" && typeof item.html === "string" &&
+          item.html.length > 0 && item.html.length <= 1_500_000 &&
+          typeof item.updatedAt === "string";
+      });
+      if (imported.length !== data.projects.length) throw new Error("INVALID_BACKUP");
+      const merged = new Map(imported.map((project) => [project.id, project]));
+      for (const project of projects) merged.set(project.id, project);
+      const nextProjects = Array.from(merged.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      persistProjects(nextProjects);
+      setSelectedId(nextProjects[0]?.id ?? null);
+      setError("");
+      setNotice(t.backupDone);
+    }).catch(() => { setError(t.backupInvalid); setNotice(""); });
+  }
+
   function deleteProject(projectId: string) {
     if (!window.confirm(t.confirmDelete)) return;
     const nextProjects = projects.filter((project) => project.id !== projectId);
@@ -403,10 +451,16 @@ export default function Home() {
                 </form>
 
                 <div className="mt-10">
-                  <div className="mb-4 flex items-center justify-between">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <h2 className="text-sm font-semibold">{t.projectCount} <span className="ms-1 text-slate-500">({projects.length})</span></h2>
-                    {projects.length > 0 && <button onClick={() => { setSelectedId(null); document.getElementById("idea")?.focus(); }} className="text-xs text-violet hover:text-white">+ {t.newProject}</button>}
+                    <div className="flex flex-wrap gap-2">
+                      <input id="nexora-backup-file" type="file" accept="application/json,.json" className="hidden" onChange={importBackup} />
+                      <button type="button" onClick={() => document.getElementById("nexora-backup-file")?.click()} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50">{t.importBackup}</button>
+                      <button type="button" onClick={exportBackup} disabled={projects.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50 disabled:opacity-40">{t.exportBackup}</button>
+                      {projects.length > 0 && <button onClick={() => { setSelectedId(null); document.getElementById("idea")?.focus(); }} className="text-xs text-violet hover:text-white">+ {t.newProject}</button>}
+                    </div>
                   </div>
+                  {notice && <p role="status" className="mb-3 text-xs text-emerald-300">{notice}</p>}
                   {projects.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-line px-5 py-8 text-center">
                       <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.04] text-lg text-violet">✳</div>
