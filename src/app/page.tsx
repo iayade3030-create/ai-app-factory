@@ -63,6 +63,7 @@ type Project = {
 
 
 type Account = { id: string; email: string; displayName: string };
+type AccountUsage = { limit: number; used: number; remaining: number; resetAt: string };
 
 const STORAGE_KEY = "nexora-projects-v1";
 const ANDROID_SPEC_KEY = "nexora-android-spec-v1";
@@ -246,6 +247,7 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [account, setAccount] = useState<Account | null>(null);
+  const [accountUsage, setAccountUsage] = useState<AccountUsage | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authEmail, setAuthEmail] = useState("");
@@ -262,6 +264,36 @@ export default function Home() {
     () => projects.find((project) => project.id === selectedId) ?? null,
     [projects, selectedId],
   );
+
+  async function refreshAccountUsage() {
+    try {
+      const response = await fetch("/api/usage", { cache: "no-store" });
+      if (!response.ok) {
+        setAccountUsage(null);
+        return;
+      }
+      const result: unknown = await response.json();
+      if (typeof result !== "object" || result === null || !("quota" in result) ||
+          typeof result.quota !== "object" || result.quota === null) {
+        setAccountUsage(null);
+        return;
+      }
+      const quota = result.quota as Record<string, unknown>;
+      if (typeof quota.limit !== "number" || typeof quota.used !== "number" ||
+          typeof quota.remaining !== "number" || typeof quota.resetAt !== "string") {
+        setAccountUsage(null);
+        return;
+      }
+      setAccountUsage({
+        limit: quota.limit,
+        used: quota.used,
+        remaining: quota.remaining,
+        resetAt: quota.resetAt,
+      });
+    } catch {
+      setAccountUsage(null);
+    }
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -403,6 +435,7 @@ export default function Home() {
       setAuthOpen(false);
       setAuthPassword("");
       await syncCloudProjects(projects);
+      await refreshAccountUsage();
     } catch (cause) {
       setAuthMessage(cause instanceof Error ? cause.message : (language === "ar" ? "حدث خطأ غير متوقع." : "An unexpected error occurred."));
     } finally {
@@ -419,6 +452,7 @@ export default function Home() {
       });
       if (!response.ok) throw new Error("LOGOUT_FAILED");
       setAccount(null);
+      setAccountUsage(null);
       setNotice(language === "ar" ? "تم تسجيل الخروج. بقيت النسخة المحلية على هذا الجهاز." : "Signed out. Your local copy remains on this device.");
     } catch {
       setError(language === "ar" ? "تعذر تسجيل الخروج الآن." : "Could not sign out right now.");
@@ -436,6 +470,7 @@ export default function Home() {
         if (typeof result !== "object" || result === null || !("user" in result) || !result.user) return;
         if (!active) return;
         setAccount(result.user as Account);
+        await refreshAccountUsage();
         const saved = window.localStorage.getItem(STORAGE_KEY);
         let localProjects: Project[] = [];
         if (saved) {
@@ -573,6 +608,7 @@ export default function Home() {
       setError(cause instanceof Error ? cause.message : t.apiError);
     } finally {
       setBusy(false);
+      if (account) void refreshAccountUsage();
     }
   }
 
@@ -770,6 +806,7 @@ export default function Home() {
               {account ? (
                 <>
                   <span className="hidden max-w-[150px] truncate text-xs text-slate-400 md:inline">{account.email}</span>
+                  {accountUsage && <span title={new Date(accountUsage.resetAt).toLocaleString()} className="hidden max-w-[190px] truncate rounded-full border border-violet/20 bg-violet/10 px-3 py-1.5 text-[11px] text-violet lg:inline">{language === "ar" ? `متبقي ${accountUsage.remaining} من ${accountUsage.limit} طلب AI` : `${accountUsage.remaining} of ${accountUsage.limit} AI requests left`}</span>}
                   <button onClick={logout} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-red-400/50">{language === "ar" ? "خروج" : "Sign out"}</button>
                 </>
               ) : (
