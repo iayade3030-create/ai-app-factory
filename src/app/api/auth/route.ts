@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   clearSessionCookies,
   readCookie,
+  readJsonLimited,
   setSessionCookies,
   supabaseConfig,
   type SupabaseTokens,
@@ -76,12 +77,10 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const config = supabaseConfig();
   if (!config) return unavailable();
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > 8192) return NextResponse.json({ error: "Request too large." }, { status: 413 });
-
   let body: unknown;
-  try { body = await request.json(); } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  try { body = await readJsonLimited(request, 8192); } catch (error) {
+    const tooLarge = error instanceof Error && error.message === "BODY_TOO_LARGE";
+    return NextResponse.json({ error: tooLarge ? "Request too large." : "Invalid JSON body." }, { status: tooLarge ? 413 : 400 });
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
