@@ -10,17 +10,21 @@ interface BeforeInstallPromptEvent extends Event {
 export default function PwaInstall() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
+  const [mobile, setMobile] = useState(false);
 
   useEffect(() => {
-    if (window.matchMedia("(display-mode: standalone)").matches) {
+    setMobile(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+    if (window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone) {
       setInstalled(true);
     }
 
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
+    const registerWorker = () => {
+      if ("serviceWorker" in navigator) {
         void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
-      });
-    }
+      }
+    };
+    if (document.readyState === "complete") registerWorker();
+    else window.addEventListener("load", registerWorker, { once: true });
 
     const handleBeforeInstall = (event: Event) => {
       event.preventDefault();
@@ -34,38 +38,54 @@ export default function PwaInstall() {
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     window.addEventListener("appinstalled", handleInstalled);
     return () => {
+      window.removeEventListener("load", registerWorker);
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       window.removeEventListener("appinstalled", handleInstalled);
     };
   }, []);
 
-  if (installed || !installPrompt) return null;
+  if (installed) return null;
 
   const install = async () => {
+    if (!installPrompt) return;
     await installPrompt.prompt();
     const choice = await installPrompt.userChoice;
     if (choice.outcome === "accepted") setInstallPrompt(null);
   };
 
   return (
-    <button
-      type="button"
-      onClick={() => void install()}
+    <aside
+      dir="rtl"
       style={{
         position: "fixed",
-        left: 20,
-        bottom: 20,
+        right: 16,
+        left: 16,
+        bottom: 16,
         zIndex: 1000,
-        border: "1px solid rgba(169, 145, 255, .55)",
-        borderRadius: 12,
-        padding: "11px 16px",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 12,
+        flexWrap: "wrap",
+        border: "1px solid rgba(169, 145, 255, .45)",
+        borderRadius: 14,
+        padding: "12px 14px",
         color: "#fff",
-        background: "#6545d5",
+        background: "rgba(20, 17, 36, .96)",
         boxShadow: "0 8px 28px rgba(0,0,0,.35)",
-        fontWeight: 700
+        fontSize: 14
       }}
     >
-      تثبيت NEXORA على الكمبيوتر
-    </button>
+      <span>{mobile ? "ثبّت NEXORA على هاتفك للوصول السريع." : "ثبّت NEXORA كتطبيق على جهازك."}</span>
+      {installPrompt ? (
+        <button type="button" onClick={() => void install()} style={{ border: 0, borderRadius: 10, padding: "10px 14px", color: "#fff", background: "#6545d5", fontWeight: 700 }}>
+          تثبيت التطبيق
+        </button>
+      ) : (
+        <span style={{ color: "#c9bfff", fontSize: 12 }}>
+          {mobile ? "من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»." : "من قائمة Chrome أو Edge اختر «تثبيت NEXORA»."}
+        </span>
+      )}
+    </aside>
   );
 }
