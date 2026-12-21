@@ -155,12 +155,12 @@ export async function POST(request: Request) {
 
   const script = [
     "extends Node2D", "",
-    "const LEVEL_WIDTH := " + levelLength + ".0",
+    "const LEVEL_WIDTH := " + Number(levelLength) + ".0",
     "const FLOOR_Y := 650.0",
     "const PLAYER_START := Vector2(100, 560)",
-    "const PLATFORM_COUNT := " + platformCount,
-    "const COIN_COUNT := " + coinCount,
-    "const HAZARD_COUNT := " + hazardCount,
+    "const PLATFORM_COUNT := " + Number(platformCount),
+    "const COIN_COUNT := " + Number(coinCount),
+    "const HAZARD_COUNT := " + Number(hazardCount),
     "const PLATFORM_COLOR := " + platformColor,
     "const STARTING_LIVES := " + startingLives,
     "const MOVE_SPEED := " + moveSpeed,
