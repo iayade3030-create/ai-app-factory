@@ -69,6 +69,20 @@ jobs:
             -H "Content-Type: application/json" \
             --data '{"gameName":"x"}')
           test "$STATUS" = "422"
+          curl --fail --silent --show-error \
+            -X POST http://127.0.0.1:3000/api/godot/project \
+            -H "Content-Type: application/json" \
+            --data '{"gameName":"NEXORA Custom CI","theme":"forest","difficulty":"hard"}' \
+            -o /tmp/nexora-godot-custom.zip
+          unzip -t /tmp/nexora-godot-custom.zip
+          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'var lives := 2'
+          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'const MOVE_SPEED := 390.0'
+          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'Color(0.20, 0.48, 0.34)'
+          THEME_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
+            -X POST http://127.0.0.1:3000/api/godot/project \
+            -H "Content-Type: application/json" \
+            --data '{"gameName":"NEXORA Invalid Theme","theme":"unsafe"}')
+          test "$THEME_STATUS" = "422"
 
       - name: Install Godot 4.3 headless editor
         run: |
