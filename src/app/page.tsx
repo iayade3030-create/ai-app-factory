@@ -606,7 +606,7 @@ export default function Home() {
                 <div className="mt-9 mb-3 inline-flex rounded-xl border border-line bg-panel p-1">
                   <button type="button" onClick={() => { setMode("web"); setAndroidSpec(null); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "web" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.webMode}</button>
                   <button type="button" onClick={() => { setMode("android"); setSelectedId(null); restoreAndroidSpec(); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "android" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.androidMode}</button>
-                  <button type="button" onClick={() => { setMode("game"); setAndroidSpec(null); setGodotSpec(null); setSelectedId(null); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "game" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.gameMode}</button>
+                  <button type="button" onClick={() => { setMode("game"); setAndroidSpec(null); setSelectedId(null); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "game" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.gameMode}</button>
                 </div>
                 <form onSubmit={createProject} className="overflow-hidden rounded-2xl border border-line bg-panel/90 shadow-[0_22px_80px_rgba(0,0,0,.24)] focus-within:border-violet/50">
                   <label htmlFor="idea" className="block px-5 pt-5 text-sm font-semibold">{t.promptLabel}</label>
@@ -683,7 +683,7 @@ export default function Home() {
                 <div className="overflow-hidden rounded-2xl border border-line bg-[#11141d] shadow-[0_24px_70px_rgba(0,0,0,.25)]">
                   <div className="flex h-11 items-center gap-2 border-b border-line px-4">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#ff6c63]" /><span className="h-2.5 w-2.5 rounded-full bg-[#f7c75e]" /><span className="h-2.5 w-2.5 rounded-full bg-[#51d48b]" />
-                    <div className="mx-auto max-w-[55%] truncate rounded-md bg-black/20 px-8 py-1 text-[10px] text-slate-600">{selectedProject?.name ?? androidSpec?.appName ?? godotSpec?.gameName ?? "preview.nexora.ai"}</div>
+                    <div className="mx-auto max-w-[55%] truncate rounded-md bg-black/20 px-8 py-1 text-[10px] text-slate-600">{selectedProject?.name ?? androidSpec?.appName ?? (mode === "game" ? godotSpec?.gameName : null) ?? "preview.nexora.ai"}</div>
                   </div>
                   {selectedProject ? (
                     <iframe title={t.previewTitle} sandbox="allow-scripts" srcDoc={selectedProject.html} className="h-[520px] w-full border-0 sm:h-[620px]" />
@@ -737,7 +737,7 @@ export default function Home() {
                         <a href="https://github.com/iayade3030-create/ai-app-factory/actions/workflows/android-apk.yml" target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-lg border border-violet/40 px-3 py-2 text-xs font-medium text-violet transition hover:bg-violet/10">{t.apkGuideOpen} ↗</a>
                       </div>
                     </div>
-                  ) : godotSpec ? (
+                  ) : mode === "game" && godotSpec ? (
                     <div className="h-[520px] space-y-5 overflow-y-auto p-5 sm:h-[620px]">
                       <div className="rounded-2xl border border-violet/20 bg-violet/[0.06] p-5">
                         <p className="text-xs font-semibold uppercase tracking-wider text-violet">{t.gameSpecTitle}</p>
