@@ -66,8 +66,16 @@ const copy = {
     apkGuideBody: "نزّل ملف المواصفات، ثم افتح سير عمل Android في GitHub واختر Run workflow والصق محتوى JSON في android_spec. بعد نجاح البناء نزّل nexora-android-custom-debug. يتطلب ذلك صلاحية تشغيل Actions في المستودع؛ الملف الناتج نسخة Debug غير موقعة.",
     apkGuideOpen: "فتح سير عمل بناء APK",
     exportingAndroid: "جارٍ تجهيز ملفات Android...",
-    godotStarter: "تنزيل لعبة Godot 2D تجريبية",
+    godotStarter: "تنزيل لعبة Godot 2D مخصصة",
     exportingGodot: "جارٍ تجهيز مشروع اللعبة...",
+    gameTheme: "نمط اللعبة",
+    themeNeon: "نيون",
+    themeForest: "غابة",
+    themeSunset: "غروب",
+    gameDifficulty: "الصعوبة",
+    difficultyEasy: "سهل",
+    difficultyNormal: "متوسط",
+    difficultyHard: "صعب",
     placeholder: "مثال: تطبيق لإدارة المهام اليومية باللغة العربية، بواجهة هادئة وقائمة مهام قابلة للتأشير...",
     create: "أنشئ مشروعي",
     generating: "جارٍ إنشاء النموذج...",
@@ -165,6 +173,8 @@ export default function Home() {
   const [activeAndroidScreen, setActiveAndroidScreen] = useState(0);
   const [exportingAndroid, setExportingAndroid] = useState(false);
   const [exportingGodot, setExportingGodot] = useState(false);
+  const [godotTheme, setGodotTheme] = useState<"neon" | "forest" | "sunset">("neon");
+  const [godotDifficulty, setGodotDifficulty] = useState<"easy" | "normal" | "hard">("normal");
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -383,7 +393,7 @@ export default function Home() {
       const response = await fetch("/api/godot/project", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gameName }),
+        body: JSON.stringify({ gameName, theme: godotTheme, difficulty: godotDifficulty }),
       });
       if (!response.ok) {
         const result: unknown = await response.json().catch(() => null);
@@ -537,7 +547,13 @@ export default function Home() {
                     <h2 className="text-sm font-semibold">{t.previewTitle}</h2>
                     <p className="mt-1 text-xs text-slate-500">{mode === "android" ? t.androidPreviewNote : t.previewNote}</p>
                   </div>
-                  <button type="button" onClick={downloadGodotStarter} disabled={exportingGodot} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50 disabled:opacity-50">{exportingGodot ? t.exportingGodot : t.godotStarter}</button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="sr-only" htmlFor="godot-theme">{t.gameTheme}</label>
+                    <select id="godot-theme" value={godotTheme} onChange={(event) => setGodotTheme(event.target.value as "neon" | "forest" | "sunset")} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="neon">{t.themeNeon}</option><option value="forest">{t.themeForest}</option><option value="sunset">{t.themeSunset}</option></select>
+                    <label className="sr-only" htmlFor="godot-difficulty">{t.gameDifficulty}</label>
+                    <select id="godot-difficulty" value={godotDifficulty} onChange={(event) => setGodotDifficulty(event.target.value as "easy" | "normal" | "hard")} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="easy">{t.difficultyEasy}</option><option value="normal">{t.difficultyNormal}</option><option value="hard">{t.difficultyHard}</option></select>
+                    <button type="button" onClick={downloadGodotStarter} disabled={exportingGodot} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50 disabled:opacity-50">{exportingGodot ? t.exportingGodot : t.godotStarter}</button>
+                  </div>
                   {selectedProject && <button onClick={() => downloadProject(selectedProject)} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.download}</button>}
                   {androidSpec && <div className="flex flex-wrap gap-2"><button onClick={downloadAndroidSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.downloadAndroidSpec}</button><button onClick={downloadAndroidProject} disabled={exportingAndroid} className="rounded-lg border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet transition hover:bg-violet/20 disabled:opacity-50">{exportingAndroid ? t.exportingAndroid : t.downloadAndroid}</button></div>}
                 </div>
