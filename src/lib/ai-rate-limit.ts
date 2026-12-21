@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 
 const WINDOW_SECONDS = 60;
@@ -44,7 +45,8 @@ export async function enforceAiRateLimit(
     );
   }
 
-  const key = `nexora:rate:${bucket}:${clientIp}`;
+  const ipDigest = createHash("sha256").update(clientIp).digest("hex");
+  const key = `nexora:rate:${bucket}:${ipDigest}`;
   const maxRequests = bucket === "auth" ? MAX_AUTH_REQUESTS_PER_WINDOW : MAX_REQUESTS_PER_WINDOW;
 
   try {
