@@ -29,6 +29,30 @@ function isAndroidSpec(value: unknown): value is AndroidSpec {
   );
 }
 
+type GodotSpec = {
+  gameName: string;
+  summary: string;
+  theme: "neon" | "forest" | "sunset";
+  difficulty: "easy" | "normal" | "hard";
+  platformCount: number;
+  coinCount: number;
+  hazardCount: number;
+  levelLength: number;
+};
+
+function isGodotSpec(value: unknown): value is GodotSpec {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const spec = value as Record<string, unknown>;
+  return typeof spec.gameName === "string" && spec.gameName.length >= 2 && spec.gameName.length <= 40 &&
+    typeof spec.summary === "string" && spec.summary.length >= 4 && spec.summary.length <= 180 &&
+    (spec.theme === "neon" || spec.theme === "forest" || spec.theme === "sunset") &&
+    (spec.difficulty === "easy" || spec.difficulty === "normal" || spec.difficulty === "hard") &&
+    Number.isInteger(spec.platformCount) && Number(spec.platformCount) >= 3 && Number(spec.platformCount) <= 8 &&
+    Number.isInteger(spec.coinCount) && Number(spec.coinCount) >= 4 && Number(spec.coinCount) <= 12 &&
+    Number.isInteger(spec.hazardCount) && Number(spec.hazardCount) >= 0 && Number(spec.hazardCount) <= 5 &&
+    Number.isInteger(spec.levelLength) && Number(spec.levelLength) >= 1400 && Number(spec.levelLength) <= 2600;
+}
+
 type Project = {
   id: string;
   name: string;
@@ -39,6 +63,7 @@ type Project = {
 
 const STORAGE_KEY = "nexora-projects-v1";
 const ANDROID_SPEC_KEY = "nexora-android-spec-v1";
+const GODOT_SPEC_KEY = "nexora-godot-spec-v1";
 
 const copy = {
   ar: {
@@ -52,6 +77,19 @@ const copy = {
     promptLabel: "ما الذي تريد ابتكاره؟",
     webMode: "نموذج ويب",
     androidMode: "تطبيق Android",
+    gameMode: "لعبة 2D",
+    gameGenerating: "جارٍ تصميم اللعبة...",
+    gamePreviewNote: "خطة لعبة 2D أنشأها الذكاء الاصطناعي ضمن عناصر آمنة.",
+    gameSpecTitle: "خطة اللعبة",
+    gameSummaryLabel: "فكرة المرحلة",
+    platformCountLabel: "المنصات",
+    coinCountLabel: "العملات",
+    hazardCountLabel: "المخاطر",
+    levelLengthLabel: "طول المرحلة",
+    downloadGameSpec: "تنزيل مواصفات اللعبة",
+    downloadGameProject: "تنزيل مشروع Godot",
+    gameApkGuideBody: "لبناء APK تجريبي بنفس الخطة، نزّل JSON ثم افتح سير عمل Godot في GitHub واختر Run workflow والصق JSON في game_spec. الناتج نسخة Debug للتجربة ويتطلب صلاحية Actions في المستودع.",
+
     androidGenerating: "جارٍ تصميم تطبيق Android...",
     androidPreviewNote: "مواصفات أولية لتطبيق Android. لم يتم إنشاء APK مخصص بعد.",
     androidSpecTitle: "مواصفات التطبيق",
@@ -103,7 +141,7 @@ const copy = {
     stageTwo: "معاينة معزولة وتنزيل ملف HTML",
     stageThree: "مشاريع محفوظة في هذا المتصفح فقط",
     laterTitle: "يتطلب ربط خدمات",
-    laterBody: "تسجيل الحسابات، تخزين PostgreSQL، إنشاء APK/AAB وبناء الألعاب غير مفعّلة بعد. لن نعرض وظائف البناء على أنها مكتملة.",
+    laterBody: "تسجيل الحسابات، التخزين السحابي، البناء التلقائي لكل مستخدم، توقيع إصدارات النشر، والألعاب ثلاثية الأبعاد ما زالت قيد التطوير.",
     apiError: "تعذّر إنشاء المشروع.",
     nameFallback: "مشروع جديد",
     language: "English",
@@ -119,6 +157,19 @@ const copy = {
     promptLabel: "What do you want to create?",
     webMode: "Web prototype",
     androidMode: "Android app",
+    gameMode: "2D game",
+    gameGenerating: "Designing game...",
+    gamePreviewNote: "An AI-created 2D game plan using a restricted set of safe options.",
+    gameSpecTitle: "Game plan",
+    gameSummaryLabel: "Level concept",
+    platformCountLabel: "Platforms",
+    coinCountLabel: "Coins",
+    hazardCountLabel: "Hazards",
+    levelLengthLabel: "Level length",
+    downloadGameSpec: "Download game spec",
+    downloadGameProject: "Download Godot project",
+    gameApkGuideBody: "To build a test APK from this exact plan, download the JSON, open the Godot workflow in GitHub, choose Run workflow, and paste the JSON into game_spec. The debug build requires repository Actions access.",
+
     androidGenerating: "Designing Android app...",
     androidPreviewNote: "Initial Android specification. A custom APK has not been built yet.",
     androidSpecTitle: "App specification",
@@ -170,7 +221,7 @@ const copy = {
     stageTwo: "Sandboxed preview and HTML download",
     stageThree: "Projects saved in this browser only",
     laterTitle: "External services required",
-    laterBody: "Accounts, PostgreSQL storage, APK/AAB builds, and game builds are not enabled yet. Build features are not presented as complete.",
+    laterBody: "Accounts, cloud storage, automatic per-user builds, production signing, and 3D games are still under development.",
     apiError: "Could not create the project.",
     nameFallback: "Untitled project",
     language: "العربية",
@@ -180,8 +231,9 @@ const copy = {
 export default function Home() {
   const [language, setLanguage] = useState<"ar" | "en">("ar");
   const [prompt, setPrompt] = useState("");
-  const [mode, setMode] = useState<"web" | "android">("web");
+  const [mode, setMode] = useState<"web" | "android" | "game">("web");
   const [androidSpec, setAndroidSpec] = useState<AndroidSpec | null>(null);
+  const [godotSpec, setGodotSpec] = useState<GodotSpec | null>(null);
   const [activeAndroidScreen, setActiveAndroidScreen] = useState(0);
   const [exportingAndroid, setExportingAndroid] = useState(false);
   const [exportingGodot, setExportingGodot] = useState(false);
@@ -203,19 +255,21 @@ export default function Home() {
     const timer = window.setTimeout(() => {
       try {
         const saved = window.localStorage.getItem(STORAGE_KEY);
-        if (!saved) return;
-        const parsed: unknown = JSON.parse(saved);
-        if (!Array.isArray(parsed)) return;
-        const validProjects = parsed.filter(
-          (project): project is Project =>
-            typeof project?.id === "string" &&
-            typeof project?.name === "string" &&
-            typeof project?.prompt === "string" &&
-            typeof project?.html === "string" &&
-            typeof project?.updatedAt === "string",
-        );
-        setProjects(validProjects);
-        if (validProjects.length) setSelectedId(validProjects[0].id);
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            const validProjects = parsed.filter(
+              (project): project is Project =>
+                typeof project?.id === "string" &&
+                typeof project?.name === "string" &&
+                typeof project?.prompt === "string" &&
+                typeof project?.html === "string" &&
+                typeof project?.updatedAt === "string",
+            );
+            setProjects(validProjects);
+            if (validProjects.length) setSelectedId(validProjects[0].id);
+          }
+        }
       } catch {
         window.localStorage.removeItem(STORAGE_KEY);
       }
@@ -228,6 +282,16 @@ export default function Home() {
         }
       } catch {
         window.localStorage.removeItem(ANDROID_SPEC_KEY);
+      }
+      try {
+        const savedGameSpec = window.localStorage.getItem(GODOT_SPEC_KEY);
+        if (savedGameSpec) {
+          const parsedGameSpec: unknown = JSON.parse(savedGameSpec);
+          if (isGodotSpec(parsedGameSpec)) { setGodotSpec(parsedGameSpec); setGodotTheme(parsedGameSpec.theme); setGodotDifficulty(parsedGameSpec.difficulty); }
+          else window.localStorage.removeItem(GODOT_SPEC_KEY);
+        }
+      } catch {
+        window.localStorage.removeItem(GODOT_SPEC_KEY);
       }
     }, 0);
     return () => window.clearTimeout(timer);
@@ -284,7 +348,28 @@ export default function Home() {
         setPrompt("");
         return;
       }
+      if (mode === "game") {
+        const response = await fetch("/api/godot/spec", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt }),
+        });
+        const result: unknown = await response.json();
+        if (!response.ok) {
+          const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : t.apiError;
+          throw new Error(message);
+        }
+        if (typeof result !== "object" || result === null || !("spec" in result) || !isGodotSpec(result.spec)) throw new Error(t.apiError);
+        setGodotSpec(result.spec);
+        try { window.localStorage.setItem(GODOT_SPEC_KEY, JSON.stringify(result.spec)); } catch { setError(language === "ar" ? "تم إنشاء خطة اللعبة، لكن تعذّر حفظها على هذا الجهاز." : "The game plan was created, but could not be saved on this device."); }
+        setGodotTheme(result.spec.theme);
+        setGodotDifficulty(result.spec.difficulty);
+        setAndroidSpec(null);
+        setSelectedId(null);
+        return;
+      }
       setAndroidSpec(null);
+      setGodotSpec(null);
       const response = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -321,7 +406,7 @@ export default function Home() {
   }
 
   function exportBackup() {
-    const file = new Blob([JSON.stringify({ version: 2, projects, androidSpec }, null, 2)], { type: "application/json;charset=utf-8" });
+    const file = new Blob([JSON.stringify({ version: 3, projects, androidSpec, godotSpec }, null, 2)], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = url;
@@ -339,11 +424,15 @@ export default function Home() {
       const parsed: unknown = JSON.parse(raw);
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("INVALID_BACKUP");
       const data = parsed as Record<string, unknown>;
-      if ((data.version !== 1 && data.version !== 2) || !Array.isArray(data.projects) || data.projects.length > 100) throw new Error("INVALID_BACKUP");
-      const importedAndroidSpec = data.version === 2 && data.androidSpec !== null && data.androidSpec !== undefined
+      if ((data.version !== 1 && data.version !== 2 && data.version !== 3) || !Array.isArray(data.projects) || data.projects.length > 100) throw new Error("INVALID_BACKUP");
+      const importedAndroidSpec = (data.version === 2 || data.version === 3) && data.androidSpec !== null && data.androidSpec !== undefined
         ? data.androidSpec
         : null;
+      const importedGodotSpec = data.version === 3 && data.godotSpec !== null && data.godotSpec !== undefined
+        ? data.godotSpec
+        : null;
       if (importedAndroidSpec !== null && !isAndroidSpec(importedAndroidSpec)) throw new Error("INVALID_BACKUP");
+      if (importedGodotSpec !== null && !isGodotSpec(importedGodotSpec)) throw new Error("INVALID_BACKUP");
       const imported = data.projects.filter((project): project is Project => {
         if (typeof project !== "object" || project === null || Array.isArray(project)) return false;
         const item = project as Record<string, unknown>;
@@ -362,6 +451,12 @@ export default function Home() {
         setAndroidSpec(importedAndroidSpec);
         setActiveAndroidScreen(0);
         try { window.localStorage.setItem(ANDROID_SPEC_KEY, JSON.stringify(importedAndroidSpec)); } catch { /* Keep the imported spec in memory for this session. */ }
+      }
+      if (importedGodotSpec) {
+        setGodotSpec(importedGodotSpec);
+        setGodotTheme(importedGodotSpec.theme);
+        setGodotDifficulty(importedGodotSpec.difficulty);
+        try { window.localStorage.setItem(GODOT_SPEC_KEY, JSON.stringify(importedGodotSpec)); } catch { /* Keep the imported spec in memory for this session. */ }
       }
       setError("");
       setNotice(t.backupDone);
@@ -397,15 +492,14 @@ export default function Home() {
   }
 
   async function downloadGodotStarter() {
-    if (exportingGodot) return;
+    if (!godotSpec || exportingGodot) return;
     setExportingGodot(true);
     setError("");
     try {
-      const gameName = prompt.trim().slice(0, 40) || (language === "ar" ? "مغامرة نكسورا" : "NEXORA Adventure");
       const response = await fetch("/api/godot/project", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gameName, theme: godotTheme, difficulty: godotDifficulty }),
+        body: JSON.stringify({ spec: godotSpec }),
       });
       if (!response.ok) {
         const result: unknown = await response.json().catch(() => null);
@@ -416,7 +510,7 @@ export default function Home() {
       const url = URL.createObjectURL(archive);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "nexora-godot-2d-starter.zip";
+      link.download = "nexora-godot-game-project.zip";
       link.click();
       URL.revokeObjectURL(url);
     } catch (cause) {
@@ -424,6 +518,17 @@ export default function Home() {
     } finally {
       setExportingGodot(false);
     }
+  }
+
+  function downloadGodotSpec() {
+    if (!godotSpec) return;
+    const file = new Blob([JSON.stringify(godotSpec, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "nexora-godot-game-spec.json";
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   async function downloadAndroidProject() {
@@ -503,6 +608,7 @@ export default function Home() {
                 <div className="mt-9 mb-3 inline-flex rounded-xl border border-line bg-panel p-1">
                   <button type="button" onClick={() => { setMode("web"); setAndroidSpec(null); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "web" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.webMode}</button>
                   <button type="button" onClick={() => { setMode("android"); setSelectedId(null); restoreAndroidSpec(); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "android" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.androidMode}</button>
+                  <button type="button" onClick={() => { setMode("game"); setAndroidSpec(null); setSelectedId(null); }} className={`rounded-lg px-4 py-2 text-xs font-medium transition ${mode === "game" ? "bg-violet text-white" : "text-slate-400 hover:text-white"}`}>{t.gameMode}</button>
                 </div>
                 <form onSubmit={createProject} className="overflow-hidden rounded-2xl border border-line bg-panel/90 shadow-[0_22px_80px_rgba(0,0,0,.24)] focus-within:border-violet/50">
                   <label htmlFor="idea" className="block px-5 pt-5 text-sm font-semibold">{t.promptLabel}</label>
@@ -510,7 +616,7 @@ export default function Home() {
                   <div className="flex flex-col gap-3 border-t border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-xs text-slate-500">{t.promptHint} <span className="ms-2 text-slate-700">{prompt.length}/4000</span></span>
                     <button disabled={busy || prompt.trim().length < 8} className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#a18aff] disabled:cursor-not-allowed disabled:opacity-50">
-                      {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />{mode === "android" ? t.androidGenerating : t.generating}</> : <>{mode === "android" ? t.androidMode : t.create}<span aria-hidden="true">↗</span></>}
+                      {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />{mode === "android" ? t.androidGenerating : mode === "game" ? t.gameGenerating : t.generating}</> : <>{mode === "android" ? t.androidMode : mode === "game" ? t.gameMode : t.create}<span aria-hidden="true">↗</span></>}
                     </button>
                   </div>
                   {error && <p role="alert" className="border-t border-red-500/20 bg-red-500/5 px-5 py-3 text-sm text-red-300">{error}</p>}
@@ -522,7 +628,7 @@ export default function Home() {
                     <div className="flex flex-wrap gap-2">
                       <input id="nexora-backup-file" type="file" accept="application/json,.json" className="hidden" onChange={importBackup} />
                       <button type="button" onClick={() => document.getElementById("nexora-backup-file")?.click()} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50">{t.importBackup}</button>
-                      <button type="button" onClick={exportBackup} disabled={projects.length === 0 && !androidSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50 disabled:opacity-40">{t.exportBackup}</button>
+                      <button type="button" onClick={exportBackup} disabled={projects.length === 0 && !androidSpec && !godotSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50 disabled:opacity-40">{t.exportBackup}</button>
                       {projects.length > 0 && <button onClick={() => { setSelectedId(null); document.getElementById("idea")?.focus(); }} className="text-xs text-violet hover:text-white">+ {t.newProject}</button>}
                     </div>
                   </div>
@@ -557,26 +663,29 @@ export default function Home() {
                 <div className="mb-4 flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-semibold">{t.previewTitle}</h2>
-                    <p className="mt-1 text-xs text-slate-500">{mode === "android" ? t.androidPreviewNote : t.previewNote}</p>
+                    <p className="mt-1 text-xs text-slate-500">{mode === "android" ? t.androidPreviewNote : mode === "game" ? t.gamePreviewNote : t.previewNote}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+{mode === "game" && <>
                     <label className="sr-only" htmlFor="godot-theme">{t.gameTheme}</label>
-                    <select id="godot-theme" value={godotTheme} onChange={(event) => setGodotTheme(event.target.value as "neon" | "forest" | "sunset")} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="neon">{t.themeNeon}</option><option value="forest">{t.themeForest}</option><option value="sunset">{t.themeSunset}</option></select>
+                    <select id="godot-theme" value={godotTheme} onChange={(event) => { const value = event.target.value as GodotSpec["theme"]; setGodotTheme(value); if (godotSpec) { const next = { ...godotSpec, theme: value }; setGodotSpec(next); try { window.localStorage.setItem(GODOT_SPEC_KEY, JSON.stringify(next)); } catch { setError(t.backupInvalid); } } }} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="neon">{t.themeNeon}</option><option value="forest">{t.themeForest}</option><option value="sunset">{t.themeSunset}</option></select>
                     <label className="sr-only" htmlFor="godot-difficulty">{t.gameDifficulty}</label>
-                    <select id="godot-difficulty" value={godotDifficulty} onChange={(event) => setGodotDifficulty(event.target.value as "easy" | "normal" | "hard")} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="easy">{t.difficultyEasy}</option><option value="normal">{t.difficultyNormal}</option><option value="hard">{t.difficultyHard}</option></select>
-                    <button type="button" onClick={downloadGodotStarter} disabled={exportingGodot} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50 disabled:opacity-50">{exportingGodot ? t.exportingGodot : t.godotStarter}</button>
+                    <select id="godot-difficulty" value={godotDifficulty} onChange={(event) => { const value = event.target.value as GodotSpec["difficulty"]; setGodotDifficulty(value); if (godotSpec) { const next = { ...godotSpec, difficulty: value }; setGodotSpec(next); try { window.localStorage.setItem(GODOT_SPEC_KEY, JSON.stringify(next)); } catch { setError(t.backupInvalid); } } }} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="easy">{t.difficultyEasy}</option><option value="normal">{t.difficultyNormal}</option><option value="hard">{t.difficultyHard}</option></select>
+                    <button type="button" onClick={downloadGodotStarter} disabled={exportingGodot || !godotSpec} className="rounded-lg border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet transition hover:bg-violet/20 disabled:opacity-50">{exportingGodot ? t.exportingGodot : t.downloadGameProject}</button>
+                    <button type="button" onClick={downloadGodotSpec} disabled={!godotSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 disabled:opacity-40">{t.downloadGameSpec}</button>
+                  </>}
                   </div>
-                  <div className="mt-3 rounded-xl border border-line bg-white/[0.02] p-3 text-xs leading-6 text-slate-500">
-                    <p>{t.godotApkGuideBody}</p>
+                  {mode === "game" && godotSpec && <div className="mt-3 rounded-xl border border-line bg-white/[0.02] p-3 text-xs leading-6 text-slate-500">
+                    <p>{t.gameApkGuideBody}</p>
                     <a href="https://github.com/iayade3030-create/ai-app-factory/actions/workflows/godot-android-apk.yml" target="_blank" rel="noreferrer" className="mt-2 inline-flex rounded-lg border border-violet/40 px-3 py-2 font-medium text-violet transition hover:bg-violet/10">{t.godotApkGuideOpen} ↗</a>
-                  </div>
+                  </div>}
                   {selectedProject && <button onClick={() => downloadProject(selectedProject)} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.download}</button>}
                   {androidSpec && <div className="flex flex-wrap gap-2"><button onClick={downloadAndroidSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.downloadAndroidSpec}</button><button onClick={downloadAndroidProject} disabled={exportingAndroid} className="rounded-lg border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet transition hover:bg-violet/20 disabled:opacity-50">{exportingAndroid ? t.exportingAndroid : t.downloadAndroid}</button></div>}
                 </div>
                 <div className="overflow-hidden rounded-2xl border border-line bg-[#11141d] shadow-[0_24px_70px_rgba(0,0,0,.25)]">
                   <div className="flex h-11 items-center gap-2 border-b border-line px-4">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#ff6c63]" /><span className="h-2.5 w-2.5 rounded-full bg-[#f7c75e]" /><span className="h-2.5 w-2.5 rounded-full bg-[#51d48b]" />
-                    <div className="mx-auto max-w-[55%] truncate rounded-md bg-black/20 px-8 py-1 text-[10px] text-slate-600">{selectedProject?.name ?? androidSpec?.appName ?? "preview.nexora.ai"}</div>
+                    <div className="mx-auto max-w-[55%] truncate rounded-md bg-black/20 px-8 py-1 text-[10px] text-slate-600">{selectedProject?.name ?? androidSpec?.appName ?? (mode === "game" ? godotSpec?.gameName : null) ?? "preview.nexora.ai"}</div>
                   </div>
                   {selectedProject ? (
                     <iframe title={t.previewTitle} sandbox="allow-scripts" srcDoc={selectedProject.html} className="h-[520px] w-full border-0 sm:h-[620px]" />
@@ -628,6 +737,24 @@ export default function Home() {
                         <h3 className="text-sm font-semibold text-slate-200">{t.apkGuideTitle}</h3>
                         <p className="mt-2 text-xs leading-6 text-slate-400">{t.apkGuideBody}</p>
                         <a href="https://github.com/iayade3030-create/ai-app-factory/actions/workflows/android-apk.yml" target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-lg border border-violet/40 px-3 py-2 text-xs font-medium text-violet transition hover:bg-violet/10">{t.apkGuideOpen} ↗</a>
+                      </div>
+                    </div>
+                  ) : mode === "game" && godotSpec ? (
+                    <div className="h-[520px] space-y-5 overflow-y-auto p-5 sm:h-[620px]">
+                      <div className="rounded-2xl border border-violet/20 bg-violet/[0.06] p-5">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-violet">{t.gameSpecTitle}</p>
+                        <h3 className="mt-2 text-xl font-bold text-white">{godotSpec.gameName}</h3>
+                        <p className="mt-2 text-sm leading-6 text-slate-300">{godotSpec.summary}</p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div className="rounded-xl border border-line bg-white/[0.03] p-3"><p className="text-[11px] text-slate-500">{t.platformCountLabel}</p><p className="mt-1 text-xl font-bold text-white">{godotSpec.platformCount}</p></div>
+                        <div className="rounded-xl border border-line bg-white/[0.03] p-3"><p className="text-[11px] text-slate-500">{t.coinCountLabel}</p><p className="mt-1 text-xl font-bold text-white">{godotSpec.coinCount}</p></div>
+                        <div className="rounded-xl border border-line bg-white/[0.03] p-3"><p className="text-[11px] text-slate-500">{t.hazardCountLabel}</p><p className="mt-1 text-xl font-bold text-white">{godotSpec.hazardCount}</p></div>
+                        <div className="rounded-xl border border-line bg-white/[0.03] p-3"><p className="text-[11px] text-slate-500">{t.levelLengthLabel}</p><p className="mt-1 text-xl font-bold text-white">{godotSpec.levelLength}</p></div>
+                      </div>
+                      <div className="rounded-xl border border-line p-4">
+                        <p className="text-xs text-slate-400">{t.gameTheme}: <span className="text-slate-200">{godotSpec.theme}</span></p>
+                        <p className="mt-1 text-xs text-slate-400">{t.gameDifficulty}: <span className="text-slate-200">{godotSpec.difficulty}</span></p>
                       </div>
                     </div>
                   ) : (

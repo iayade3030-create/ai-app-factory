@@ -62,7 +62,7 @@ jobs:
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _make_touch_button'
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _make_hazard'
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _on_hazard_body_entered'
-          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'var lives := 3'
+          unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'const STARTING_LIVES := 3'
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'camera.limit_right'
           unzip -p /tmp/nexora-godot-starter.zip project.godot | grep -q 'textures/vram_compression/import_etc2_astc=true'
           STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
@@ -76,15 +76,47 @@ jobs:
             --data '{"gameName":"NEXORA Custom CI","theme":"forest","difficulty":"hard"}' \
             -o /tmp/nexora-godot-custom.zip
           unzip -t /tmp/nexora-godot-custom.zip
-          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'var lives := 2'
-          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q '    lives = 2'
-          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'const MOVE_SPEED := 390.0'
-          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'Color(0.20, 0.48, 0.34)'
+          python3 - <<'PY'
+          import zipfile
+          source = zipfile.ZipFile("/tmp/nexora-godot-custom.zip").read("main.gd").decode()
+          required = [
+              "const STARTING_LIVES := 2",
+              "    lives = STARTING_LIVES",
+              "const MOVE_SPEED := 390.0",
+              "Color(0.20, 0.48, 0.34)",
+          ]
+          for item in required:
+              if item not in source:
+                  raise SystemExit("Missing expected custom Godot setting: " + item)
+              print("Verified custom setting:", item)
+          PY
           THEME_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
             -X POST http://127.0.0.1:3000/api/godot/project \
             -H "Content-Type: application/json" \
             --data '{"gameName":"NEXORA Invalid Theme","theme":"unsafe"}')
           test "$THEME_STATUS" = "422"
+          set +e
+          DYNAMIC_STATUS=$(curl --silent --show-error --write-out "%{http_code}" \
+            -X POST http://127.0.0.1:3000/api/godot/project \
+            -H "Content-Type: application/json" \
+            --data '{"spec":{"gameName":"NEXORA Dynamic","theme":"sunset","difficulty":"easy","platformCount":6,"coinCount":9,"hazardCount":1,"levelLength":2200,"summary":"A custom test level"}}' \
+            --output /tmp/nexora-godot-dynamic.zip 2>/tmp/nexora-curl-error.txt)
+          CURL_EXIT=$?
+          set -e
+          echo "Dynamic Godot project HTTP status: $DYNAMIC_STATUS; curl exit: $CURL_EXIT"
+          cat /tmp/nexora-curl-error.txt
+          if [ "$CURL_EXIT" != "0" ] || [ "$DYNAMIC_STATUS" != "200" ]; then
+            cat /tmp/nexora-godot-dynamic.zip
+            cat /tmp/nexora-ci.log
+            exit 1
+          fi
+          unzip -t /tmp/nexora-godot-dynamic.zip
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'const LEVEL_WIDTH := 2200.0'
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'const PLATFORM_COUNT := 6'
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'const COIN_COUNT := 9'
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'const HAZARD_COUNT := 1'
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'for i in range(PLATFORM_COUNT)'
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'for i in range(COIN_COUNT)'
 
       - name: Install Godot 4.3 headless editor
         run: |
