@@ -123,6 +123,7 @@ export async function POST(request: Request) {
     "window/size/window_width_override=1280", "window/size/window_height_override=720", "",
     "[rendering]", 'renderer/rendering_method="gl_compatibility"',
     'renderer/rendering_method.mobile="gl_compatibility"',
+    "textures/vram_compression/import_etc2_astc=true",
     'environment/defaults/default_clear_color=Color(0.055, 0.07, 0.12, 1)', ""
   ].join("\n");
 
