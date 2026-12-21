@@ -16,7 +16,7 @@ export type SupabaseTokens = {
 };
 
 export function supabaseConfig() {
-  const url = process.env.SUPABASE_URL?.replace(/\\/+$/, "");
+  const url = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const key = process.env.SUPABASE_ANON_KEY;
   return url && key ? { url, key } : null;
 }
