@@ -68,6 +68,8 @@ const copy = {
     exportingAndroid: "جارٍ تجهيز ملفات Android...",
     godotStarter: "تنزيل لعبة Godot 2D مخصصة",
     exportingGodot: "جارٍ تجهيز مشروع اللعبة...",
+    godotApkGuideBody: "لبناء APK تجريبي قابل للتثبيت، افتح سير عمل Godot في GitHub واختر Run workflow. يتطلب ذلك صلاحية تشغيل Actions في المستودع؛ الناتج نسخة Debug للتجربة وليس إصداراً للنشر.",
+    godotApkGuideOpen: "بناء APK للعبة",
     gameTheme: "نمط اللعبة",
     themeNeon: "نيون",
     themeForest: "غابة",
@@ -133,6 +135,8 @@ const copy = {
     exportingAndroid: "Preparing Android files...",
     godotStarter: "Download Godot 2D game starter",
     exportingGodot: "Preparing game project...",
+    godotApkGuideBody: "To build an installable test APK, open the Godot workflow in GitHub and choose Run workflow. Repository Actions access is required; the result is a debug build for testing, not a store release.",
+    godotApkGuideOpen: "Build game APK",
     gameTheme: "Game theme",
     themeNeon: "Neon",
     themeForest: "Forest",
@@ -561,6 +565,10 @@ export default function Home() {
                     <label className="sr-only" htmlFor="godot-difficulty">{t.gameDifficulty}</label>
                     <select id="godot-difficulty" value={godotDifficulty} onChange={(event) => setGodotDifficulty(event.target.value as "easy" | "normal" | "hard")} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="easy">{t.difficultyEasy}</option><option value="normal">{t.difficultyNormal}</option><option value="hard">{t.difficultyHard}</option></select>
                     <button type="button" onClick={downloadGodotStarter} disabled={exportingGodot} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50 disabled:opacity-50">{exportingGodot ? t.exportingGodot : t.godotStarter}</button>
+                  </div>
+                  <div className="mt-3 rounded-xl border border-line bg-white/[0.02] p-3 text-xs leading-6 text-slate-500">
+                    <p>{t.godotApkGuideBody}</p>
+                    <a href="https://github.com/iayade3030-create/ai-app-factory/actions/workflows/godot-android-apk.yml" target="_blank" rel="noreferrer" className="mt-2 inline-flex rounded-lg border border-violet/40 px-3 py-2 font-medium text-violet transition hover:bg-violet/10">{t.godotApkGuideOpen} ↗</a>
                   </div>
                   {selectedProject && <button onClick={() => downloadProject(selectedProject)} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.download}</button>}
                   {androidSpec && <div className="flex flex-wrap gap-2"><button onClick={downloadAndroidSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/50">{t.downloadAndroidSpec}</button><button onClick={downloadAndroidProject} disabled={exportingAndroid} className="rounded-lg border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet transition hover:bg-violet/20 disabled:opacity-50">{exportingAndroid ? t.exportingAndroid : t.downloadAndroid}</button></div>}
