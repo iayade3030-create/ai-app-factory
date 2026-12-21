@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceAiRateLimit } from "@/lib/ai-rate-limit";
 import {
   applyRefreshedSession,
   getSupabaseSession,
@@ -22,6 +23,9 @@ function attachSession(response: NextResponse, session: { refreshed?: { access_t
 }
 
 export async function GET(request: Request) {
+  const limited = await enforceAiRateLimit(request, "projects");
+  if (limited) return limited;
+
   const config = supabaseConfig();
   if (!config) return NextResponse.json({ error: "Cloud storage is not configured." }, { status: 503 });
   const session = await getSupabaseSession(request);
@@ -51,6 +55,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const limited = await enforceAiRateLimit(request, "projects");
+  if (limited) return limited;
+
   const config = supabaseConfig();
   if (!config) return NextResponse.json({ error: "Cloud storage is not configured." }, { status: 503 });
   const session = await getSupabaseSession(request);
@@ -111,6 +118,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const limited = await enforceAiRateLimit(request, "projects");
+  if (limited) return limited;
+
   const config = supabaseConfig();
   if (!config) return NextResponse.json({ error: "Cloud storage is not configured." }, { status: 503 });
   const session = await getSupabaseSession(request);
