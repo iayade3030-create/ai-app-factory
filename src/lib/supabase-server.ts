@@ -50,6 +50,32 @@ export function clearSessionCookies(response: NextResponse) {
   }
 }
 
+
+export async function readJsonLimited(request: Request, maxBytes: number): Promise<unknown> {
+  if (!request.body) throw new Error("EMPTY_BODY");
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+}
+
 export async function getSupabaseSession(request: Request): Promise<{
   user: SupabaseUser;
   accessToken: string;
