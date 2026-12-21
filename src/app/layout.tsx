@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import PwaInstall from "../components/pwa-install";
 
 export const metadata: Metadata = {
   title: "NEXORA AI — AI App Studio",
   description: "حوّل فكرتك إلى نموذج تطبيق ويب قابل للمعاينة والتنزيل.",
+  applicationName: "NEXORA AI",
+  appleWebApp: { capable: true, title: "NEXORA AI", statusBarStyle: "black-translucent" },
 };
 
 export default function RootLayout({
@@ -13,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl">
-      <body>{children}</body>
+      <body>{children}<PwaInstall /></body>
     </html>
   );
 }
