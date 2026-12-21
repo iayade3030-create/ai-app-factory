@@ -107,7 +107,7 @@ export async function POST(request: Request) {
 
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   const password = typeof data.password === "string" ? data.password : "";
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || password.length < 8 || password.length > 128) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8 || password.length > 128) {
     return NextResponse.json({ error: "Enter a valid email and a password of 8–128 characters." }, { status: 400 });
   }
 
