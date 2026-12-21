@@ -64,6 +64,7 @@ jobs:
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'func _on_hazard_body_entered'
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'var lives := 3'
           unzip -p /tmp/nexora-godot-starter.zip main.gd | grep -q 'camera.limit_right'
+          unzip -p /tmp/nexora-godot-starter.zip project.godot | grep -q 'textures/vram_compression/import_etc2_astc=true'
           STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
             -X POST http://127.0.0.1:3000/api/godot/project \
             -H "Content-Type: application/json" \
@@ -76,6 +77,7 @@ jobs:
             -o /tmp/nexora-godot-custom.zip
           unzip -t /tmp/nexora-godot-custom.zip
           unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'var lives := 2'
+          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q '    lives = 2'
           unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'const MOVE_SPEED := 390.0'
           unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'Color(0.20, 0.48, 0.34)'
           THEME_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \

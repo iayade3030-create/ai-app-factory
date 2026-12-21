@@ -123,6 +123,7 @@ export async function POST(request: Request) {
     "window/size/window_width_override=1280", "window/size/window_height_override=720", "",
     "[rendering]", 'renderer/rendering_method="gl_compatibility"',
     'renderer/rendering_method.mobile="gl_compatibility"',
+    "textures/vram_compression/import_etc2_astc=true",
     'environment/defaults/default_clear_color=Color(0.055, 0.07, 0.12, 1)', ""
   ].join("\n");
 
@@ -341,6 +342,7 @@ export async function POST(request: Request) {
   ].join("\n")
     .replaceAll("Color(0.32, 0.40, 0.62)", theme === "forest" ? "Color(0.20, 0.48, 0.34)" : theme === "sunset" ? "Color(0.72, 0.32, 0.28)" : "Color(0.32, 0.40, 0.62)")
     .replace("var lives := 3", difficulty === "easy" ? "var lives := 5" : difficulty === "hard" ? "var lives := 2" : "var lives := 3")
+    .replace("    lives = 3", difficulty === "easy" ? "    lives = 5" : difficulty === "hard" ? "    lives = 2" : "    lives = 3")
     .replace("const MOVE_SPEED := 340.0", difficulty === "hard" ? "const MOVE_SPEED := 390.0" : "const MOVE_SPEED := 340.0");
 
   const readme = [
