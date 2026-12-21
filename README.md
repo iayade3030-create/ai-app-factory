@@ -1,14 +1,16 @@
 # NEXORA AI — AI APP FACTORY
 
-NEXORA AI is an evolving AI app-building platform. The current prototype supports AI-generated web HTML prototypes, validated Android app specifications and Kotlin project exports, and an AI-assisted 2D Godot platformer workflow. Web prototypes preview in a sandboxed iframe; Godot projects can be downloaded as ZIP files and exported to debug APKs through GitHub Actions. Projects and game plans are stored locally in the browser that created them.
+NEXORA AI is an evolving AI app-building platform. The current prototype supports AI-generated web HTML prototypes, validated Android app specifications and Kotlin project exports, and an AI-assisted 2D Godot platformer workflow. Web prototypes preview in a sandboxed iframe; Godot projects can be downloaded as ZIP files and exported to debug APKs through GitHub Actions. Projects remain available locally and can optionally sync across devices when a Supabase account is configured.
 
 ## Run locally
 
 1. Install Node.js 20 or newer.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local` and set `AI_API_KEY`.
-4. Optionally set `AI_BASE_URL` and `AI_MODEL` for another OpenAI-compatible provider.
-5. Run `npm run dev` and open [http://localhost:3000](http://localhost:3000).
+4. Configure `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for rate limiting (required in production; optional in development).
+5. Configure `SUPABASE_URL` and `SUPABASE_ANON_KEY` and run the SQL migration in `supabase/migrations/` to enable cloud accounts and project sync.
+6. Optionally set `AI_BASE_URL` and `AI_MODEL` for another OpenAI-compatible provider.
+7. Run `npm run dev` and open [http://localhost:3000](http://localhost:3000).
 
 The API key is read only by the server route. Never expose it in a `NEXT_PUBLIC_*` variable or commit `.env.local`.
 
@@ -17,7 +19,9 @@ The API key is read only by the server route. Never expose it in a `NEXT_PUBLIC_
 - Arabic RTL interface with an English toggle.
 - Prompt-based HTML prototype generation.
 - Sandboxed preview and HTML download.
-- Browser-local project history.
+- Browser-local project history with optional Supabase account registration/login and cloud project synchronization.
+- Server-side Supabase Auth sessions stored in HttpOnly cookies; PostgreSQL project storage protected by Row Level Security (RLS).
+- Shared Upstash Redis rate limits: 10 authentication requests/minute and 20 requests/minute for session, cloud project, and AI-generation buckets (per client IP). IPs are SHA-256 hashed in Redis key names; production fails closed when Redis is not configured.
 - Request validation, request-size limits, output-size limits, provider timeouts, and generic provider error responses.
 - GitHub Actions checks for linting, TypeScript, and production builds.
 - A minimal native Kotlin Android starter project under `templates/android`.
@@ -33,9 +37,9 @@ The API key is read only by the server route. Never expose it in a `NEXT_PUBLIC_
 
 ## Not implemented yet
 
-Real user accounts, session/JWT authentication, PostgreSQL persistence, durable per-user quotas, cloud build queues, automatic on-demand builds for each end user, production APK/AAB signing, full AI-driven art/asset creation and unrestricted game generation, advanced 3D games, and desktop exports are **not implemented**. The current Godot feature is a customizable 2D starter platformer, not a full AI game generator. The manual Android APK workflow requires repository Actions access and produces a debug build for testing, not a Play Store release.
+Durable per-user AI quotas, cloud build queues, automatic on-demand builds for each end user, production APK/AAB signing, full AI-driven art/asset creation and unrestricted game generation, advanced 3D games, and desktop exports are **not implemented**. The current Godot feature is a customizable 2D starter platformer, not a full AI game generator. The manual Android APK workflow requires repository Actions access and produces a debug build for testing, not a Play Store release.
 
-The generation endpoints still have no end-user authentication or durable distributed rate limiter. Do not expose them publicly with a paid provider key until both are added. The in-browser project history is not a backup and does not sync between devices.
+AI generation is currently IP-rate-limited through Upstash Redis but is not yet tied to authenticated accounts or durable per-user quotas. Account registration and cloud project storage are implemented when Supabase is configured; local browser storage remains available as a fallback and is not a backup. Before public launch, add per-account AI quotas, test Supabase registration/login and isolation with two separate accounts, and configure both Supabase and Upstash production secrets.
 
 To export a prompt-generated Android source project, select **Android app** in the workspace, describe the app, then choose **Download Android project**. Open the ZIP contents as a project in Android Studio and build it locally. This downloads source code, not an APK.
 
