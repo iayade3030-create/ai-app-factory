@@ -10,14 +10,8 @@ interface BeforeInstallPromptEvent extends Event {
 export default function PwaInstall() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
-  const [mobile, setMobile] = useState(false);
 
   useEffect(() => {
-    setMobile(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
-    if (window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone) {
-      setInstalled(true);
-    }
-
     const registerWorker = () => {
       if ("serviceWorker" in navigator) {
         void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
@@ -76,14 +70,14 @@ export default function PwaInstall() {
         fontSize: 14
       }}
     >
-      <span>{mobile ? "ثبّت NEXORA على هاتفك للوصول السريع." : "ثبّت NEXORA كتطبيق على جهازك."}</span>
+      <span>ثبّت NEXORA كتطبيق على جهازك للوصول السريع.</span>
       {installPrompt ? (
         <button type="button" onClick={() => void install()} style={{ border: 0, borderRadius: 10, padding: "10px 14px", color: "#fff", background: "#6545d5", fontWeight: 700 }}>
           تثبيت التطبيق
         </button>
       ) : (
         <span style={{ color: "#c9bfff", fontSize: 12 }}>
-          {mobile ? "من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»." : "من قائمة Chrome أو Edge اختر «تثبيت NEXORA»."}
+          من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».
         </span>
       )}
     </aside>
