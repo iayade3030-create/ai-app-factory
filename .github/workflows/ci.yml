@@ -85,7 +85,7 @@ jobs:
             -H "Content-Type: application/json" \
             --data '{"gameName":"NEXORA Invalid Theme","theme":"unsafe"}')
           test "$THEME_STATUS" = "422"
-          DYNAMIC_STATUS=$(curl --silent --output /tmp/nexora-dynamic-response.txt --write-out "%{http_code}" \
+          DYNAMIC_STATUS=$(curl --silent --show-error --output /tmp/nexora-dynamic-response.txt --write-out "%{http_code}" \
             -X POST http://127.0.0.1:3000/api/godot/project \
             -H "Content-Type: application/json" \
             --data '{"spec":{"gameName":"NEXORA Dynamic","theme":"sunset","difficulty":"easy","platformCount":6,"coinCount":9,"hazardCount":1,"levelLength":2200,"summary":"A custom test level"}}' \
@@ -106,6 +106,7 @@ jobs:
             -X POST http://127.0.0.1:3000/api/godot/spec \
             -H "Content-Type: application/json" \
             --data '{"prompt":"short"}')
+          echo "Godot spec validation HTTP status: $SPEC_STATUS"
           test "$SPEC_STATUS" = "400"
 
       - name: Install Godot 4.3 headless editor
