@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 const WINDOW_SECONDS = 60;
 const MAX_REQUESTS_PER_WINDOW = 20;
+const MAX_AUTH_REQUESTS_PER_WINDOW = 10;
 
 const incrementScript = [
   "local count = redis.call('INCR', KEYS[1])",
@@ -11,7 +12,7 @@ const incrementScript = [
 ].join("\n");
 
 /**
- * Applies a shared, atomic per-IP limit to AI generation routes.
+ * Applies a shared, atomic per-IP limit to sensitive API routes.
  * Production fails closed unless a shared Upstash Redis REST store is configured.
  */
 export async function enforceAiRateLimit(
@@ -43,7 +44,8 @@ export async function enforceAiRateLimit(
     );
   }
 
-  const key = `nexora:ai-rate:${bucket}:${clientIp}`;
+  const key = `nexora:rate:${bucket}:${clientIp}`;
+  const maxRequests = bucket === "auth" ? MAX_AUTH_REQUESTS_PER_WINDOW : MAX_REQUESTS_PER_WINDOW;
 
   try {
     const response = await fetch(`${redisUrl}/pipeline`, {
@@ -71,9 +73,9 @@ export async function enforceAiRateLimit(
     }
 
     const [count, ttl] = entry.result;
-    if (count > MAX_REQUESTS_PER_WINDOW) {
+    if (count > maxRequests) {
       return NextResponse.json(
-        { error: "Too many AI requests. Please wait before trying again." },
+        { error: "Too many requests. Please wait before trying again." },
         {
           status: 429,
           headers: {
