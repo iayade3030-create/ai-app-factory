@@ -1,0 +1,227 @@
+name: Godot Android APK
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "src/app/api/godot/project/route.ts"
+      - ".github/workflows/godot-android-apk.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/app/api/godot/project/route.ts"
+      - ".github/workflows/godot-android-apk.yml"
+  workflow_dispatch:
+    inputs:
+      game_name:
+        description: "Game title"
+        required: false
+        default: "NEXORA Adventure"
+        type: string
+      theme:
+        description: "Visual theme"
+        required: true
+        default: neon
+        type: choice
+        options: [neon, forest, sunset]
+      difficulty:
+        description: "Game difficulty"
+        required: true
+        default: normal
+        type: choice
+        options: [easy, normal, hard]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-apk:
+    name: Export Godot game as Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      GODOT_VERSION: "4.3"
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install web dependencies and build the API
+        run: |
+          npm ci
+          npm run build
+
+      - name: Start NEXORA API
+        run: |
+          npm run start > /tmp/nexora-next.log 2>&1 &
+          echo $! > /tmp/nexora-next.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/nexora-next.log
+          exit 1
+
+      - name: Generate the Godot project through NEXORA
+        env:
+          GAME_NAME: ${{ github.event.inputs.game_name || 'NEXORA Adventure' }}
+          GAME_THEME: ${{ github.event.inputs.theme || 'neon' }}
+          GAME_DIFFICULTY: ${{ github.event.inputs.difficulty || 'normal' }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          payload = {
+              "gameName": os.environ["GAME_NAME"][:40],
+              "theme": os.environ["GAME_THEME"],
+              "difficulty": os.environ["GAME_DIFFICULTY"],
+          }
+          Path("/tmp/godot-request.json").write_text(json.dumps(payload), encoding="utf-8")
+          PY
+          curl --fail --silent --show-error \
+            -X POST http://127.0.0.1:3000/api/godot/project \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/godot-request.json \
+            -o /tmp/nexora-godot-project.zip
+          unzip -t /tmp/nexora-godot-project.zip
+          mkdir -p /tmp/nexora-godot-project
+          unzip -q /tmp/nexora-godot-project.zip -d /tmp/nexora-godot-project
+          test -s /tmp/nexora-godot-project/project.godot
+          test -s /tmp/nexora-godot-project/main.gd
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages required by Godot 4.3
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmdline-tools;latest" \
+            "ndk;23.2.8568313" \
+            "cmake;3.10.2.4988404"
+
+      - name: Download Godot 4.3 editor and Android export templates
+        run: |
+          curl --fail --location --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip" \
+            --output /tmp/godot-editor.zip
+          unzip -q /tmp/godot-editor.zip -d /tmp/godot-editor
+          chmod +x /tmp/godot-editor/Godot_v4.3-stable_linux.x86_64
+          curl --fail --location --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz" \
+            --output /tmp/godot-templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+          unzip -q /tmp/godot-templates.tpz -d "$HOME/.local/share/godot/export_templates/4.3.stable"
+          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/version.txt"
+
+      - name: Configure Godot Android export settings and debug signing
+        run: |
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          cat > /tmp/nexora-godot-project/export_presets.cfg <<EOF
+          [preset.0]
+
+          name="Android"
+          platform="Android"
+          runnable=true
+          advanced_options=false
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path=""
+          patches=PackedStringArray()
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          seed=0
+          encrypt_pck=false
+          encrypt_directory=false
+          script_export_mode=2
+
+          [preset.0.options]
+
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=false
+          gradle_build/gradle_build_directory=""
+          gradle_build/android_source_template=""
+          gradle_build/compress_native_libraries=false
+          gradle_build/export_format=0
+          gradle_build/min_sdk="23"
+          gradle_build/target_sdk="34"
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          keystore/debug="$HOME/.android/debug.keystore"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
+          keystore/release=""
+          keystore/release_user=""
+          keystore/release_password=""
+          version/code=1
+          version/name="1.0"
+          package/unique_name="org.nexora.game"
+          package/name="NEXORA Game"
+          package/signed=true
+          package/app_category=2
+          package/retain_data_on_uninstall=false
+          EOF
+
+      - name: Import project and export debug APK
+        run: |
+          GODOT=/tmp/godot-editor/Godot_v4.3-stable_linux.x86_64
+          "$GODOT" --headless --editor --path /tmp/nexora-godot-project --import --quit
+          mkdir -p /tmp/nexora-apk
+          "$GODOT" --headless --path /tmp/nexora-godot-project \
+            --export-debug "Android" /tmp/nexora-apk/nexora-game-debug.apk
+          test -s /tmp/nexora-apk/nexora-game-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose /tmp/nexora-apk/nexora-game-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging /tmp/nexora-apk/nexora-game-debug.apk | grep -q "package: name='org.nexora.game'"
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-godot-android-debug
+          path: /tmp/nexora-apk/nexora-game-debug.apk
+          if-no-files-found: error
+          retention-days: 7
