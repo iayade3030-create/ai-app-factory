@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceAiRateLimit } from "@/lib/ai-rate-limit";
 import {
   clearSessionCookies,
   readCookie,
@@ -76,6 +77,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const limited = await enforceAiRateLimit(request, "auth");
+  if (limited) return limited;
+
   const config = supabaseConfig();
   if (!config) return unavailable();
   let body: unknown;
