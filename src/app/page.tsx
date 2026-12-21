@@ -63,6 +63,7 @@ type Project = {
 
 const STORAGE_KEY = "nexora-projects-v1";
 const ANDROID_SPEC_KEY = "nexora-android-spec-v1";
+const GODOT_SPEC_KEY = "nexora-godot-spec-v1";
 
 const copy = {
   ar: {
@@ -280,6 +281,16 @@ export default function Home() {
       } catch {
         window.localStorage.removeItem(ANDROID_SPEC_KEY);
       }
+      try {
+        const savedGameSpec = window.localStorage.getItem(GODOT_SPEC_KEY);
+        if (savedGameSpec) {
+          const parsedGameSpec: unknown = JSON.parse(savedGameSpec);
+          if (isGodotSpec(parsedGameSpec)) setGodotSpec(parsedGameSpec);
+          else window.localStorage.removeItem(GODOT_SPEC_KEY);
+        }
+      } catch {
+        window.localStorage.removeItem(GODOT_SPEC_KEY);
+      }
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -348,6 +359,7 @@ export default function Home() {
         }
         if (typeof result !== "object" || result === null || !("spec" in result) || !isGodotSpec(result.spec)) throw new Error(t.apiError);
         setGodotSpec(result.spec);
+        try { window.localStorage.setItem(GODOT_SPEC_KEY, JSON.stringify(result.spec)); } catch { setError(language === "ar" ? "تم إنشاء خطة اللعبة، لكن تعذّر حفظها على هذا الجهاز." : "The game plan was created, but could not be saved on this device."); }
         setGodotTheme(result.spec.theme);
         setGodotDifficulty(result.spec.difficulty);
         setAndroidSpec(null);
@@ -392,7 +404,7 @@ export default function Home() {
   }
 
   function exportBackup() {
-    const file = new Blob([JSON.stringify({ version: 2, projects, androidSpec }, null, 2)], { type: "application/json;charset=utf-8" });
+    const file = new Blob([JSON.stringify({ version: 3, projects, androidSpec, godotSpec }, null, 2)], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = url;
@@ -410,11 +422,15 @@ export default function Home() {
       const parsed: unknown = JSON.parse(raw);
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("INVALID_BACKUP");
       const data = parsed as Record<string, unknown>;
-      if ((data.version !== 1 && data.version !== 2) || !Array.isArray(data.projects) || data.projects.length > 100) throw new Error("INVALID_BACKUP");
-      const importedAndroidSpec = data.version === 2 && data.androidSpec !== null && data.androidSpec !== undefined
+      if ((data.version !== 1 && data.version !== 2 && data.version !== 3) || !Array.isArray(data.projects) || data.projects.length > 100) throw new Error("INVALID_BACKUP");
+      const importedAndroidSpec = (data.version === 2 || data.version === 3) && data.androidSpec !== null && data.androidSpec !== undefined
         ? data.androidSpec
         : null;
+      const importedGodotSpec = data.version === 3 && data.godotSpec !== null && data.godotSpec !== undefined
+        ? data.godotSpec
+        : null;
       if (importedAndroidSpec !== null && !isAndroidSpec(importedAndroidSpec)) throw new Error("INVALID_BACKUP");
+      if (importedGodotSpec !== null && !isGodotSpec(importedGodotSpec)) throw new Error("INVALID_BACKUP");
       const imported = data.projects.filter((project): project is Project => {
         if (typeof project !== "object" || project === null || Array.isArray(project)) return false;
         const item = project as Record<string, unknown>;
@@ -433,6 +449,12 @@ export default function Home() {
         setAndroidSpec(importedAndroidSpec);
         setActiveAndroidScreen(0);
         try { window.localStorage.setItem(ANDROID_SPEC_KEY, JSON.stringify(importedAndroidSpec)); } catch { /* Keep the imported spec in memory for this session. */ }
+      }
+      if (importedGodotSpec) {
+        setGodotSpec(importedGodotSpec);
+        setGodotTheme(importedGodotSpec.theme);
+        setGodotDifficulty(importedGodotSpec.difficulty);
+        try { window.localStorage.setItem(GODOT_SPEC_KEY, JSON.stringify(importedGodotSpec)); } catch { /* Keep the imported spec in memory for this session. */ }
       }
       setError("");
       setNotice(t.backupDone);
@@ -604,7 +626,7 @@ export default function Home() {
                     <div className="flex flex-wrap gap-2">
                       <input id="nexora-backup-file" type="file" accept="application/json,.json" className="hidden" onChange={importBackup} />
                       <button type="button" onClick={() => document.getElementById("nexora-backup-file")?.click()} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50">{t.importBackup}</button>
-                      <button type="button" onClick={exportBackup} disabled={projects.length === 0 && !androidSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50 disabled:opacity-40">{t.exportBackup}</button>
+                      <button type="button" onClick={exportBackup} disabled={projects.length === 0 && !androidSpec && !godotSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 hover:border-violet/50 disabled:opacity-40">{t.exportBackup}</button>
                       {projects.length > 0 && <button onClick={() => { setSelectedId(null); document.getElementById("idea")?.focus(); }} className="text-xs text-violet hover:text-white">+ {t.newProject}</button>}
                     </div>
                   </div>
