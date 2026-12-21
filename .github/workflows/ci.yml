@@ -85,6 +85,23 @@ jobs:
             -H "Content-Type: application/json" \
             --data '{"gameName":"NEXORA Invalid Theme","theme":"unsafe"}')
           test "$THEME_STATUS" = "422"
+          curl --fail --silent --show-error \
+            -X POST http://127.0.0.1:3000/api/godot/project \
+            -H "Content-Type: application/json" \
+            --data '{"spec":{"gameName":"NEXORA Dynamic","theme":"sunset","difficulty":"easy","platformCount":6,"coinCount":9,"hazardCount":1,"levelLength":2200,"summary":"A custom test level"}}' \
+            -o /tmp/nexora-godot-dynamic.zip
+          unzip -t /tmp/nexora-godot-dynamic.zip
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'const LEVEL_WIDTH := 2200.0'
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'const PLATFORM_COUNT := 6'
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'const COIN_COUNT := 9'
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'const HAZARD_COUNT := 1'
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'for i in range(PLATFORM_COUNT)'
+          unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'for i in range(COIN_COUNT)'
+          SPEC_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
+            -X POST http://127.0.0.1:3000/api/godot/spec \
+            -H "Content-Type: application/json" \
+            --data '{"prompt":"short"}')
+          test "$SPEC_STATUS" = "400"
 
       - name: Install Godot 4.3 headless editor
         run: |
