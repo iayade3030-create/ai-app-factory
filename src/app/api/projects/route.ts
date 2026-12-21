@@ -3,6 +3,7 @@ import {
   applyRefreshedSession,
   getSupabaseSession,
   isUuid,
+  readJsonLimited,
   supabaseConfig,
 } from "@/lib/supabase-server";
 
@@ -55,12 +56,10 @@ export async function POST(request: Request) {
   const session = await getSupabaseSession(request);
   if (!session) return unauthorized();
 
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > MAX_BODY_BYTES) return NextResponse.json({ error: "Project data is too large." }, { status: 413 });
-
   let body: unknown;
-  try { body = await request.json(); } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  try { body = await readJsonLimited(request, MAX_BODY_BYTES); } catch (error) {
+    const tooLarge = error instanceof Error && error.message === "BODY_TOO_LARGE";
+    return NextResponse.json({ error: tooLarge ? "Project data is too large." : "Invalid JSON body." }, { status: tooLarge ? 413 : 400 });
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return NextResponse.json({ error: "Invalid project." }, { status: 400 });
