@@ -103,8 +103,17 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 });
   }
-  const gameName = safeGameName(typeof body === "object" && body !== null ? (body as Record<string, unknown>).gameName : null);
+  const input = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
+  const gameName = safeGameName(input.gameName);
   if (!gameName) return NextResponse.json({ error: "Enter a game name between 2 and 40 characters." }, { status: 422 });
+  const theme = input.theme === undefined ? "neon" : input.theme;
+  const difficulty = input.difficulty === undefined ? "normal" : input.difficulty;
+  if (!["neon", "forest", "sunset"].includes(String(theme))) {
+    return NextResponse.json({ error: "Choose a supported game theme." }, { status: 422 });
+  }
+  if (!["easy", "normal", "hard"].includes(String(difficulty))) {
+    return NextResponse.json({ error: "Choose a supported difficulty." }, { status: 422 });
+  }
 
   const project = [
     "config_version=5", "", "[application]",
@@ -329,7 +338,10 @@ export async function POST(request: Request) {
     "    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:",
     "        _reset_level()",
     ""
-  ].join("\n");
+  ].join("\n")
+    .replaceAll("Color(0.32, 0.40, 0.62)", theme === "forest" ? "Color(0.20, 0.48, 0.34)" : theme === "sunset" ? "Color(0.72, 0.32, 0.28)" : "Color(0.32, 0.40, 0.62)")
+    .replace("var lives := 3", difficulty === "easy" ? "var lives := 5" : difficulty === "hard" ? "var lives := 2" : "var lives := 3")
+    .replace("const MOVE_SPEED := 340.0", difficulty === "hard" ? "const MOVE_SPEED := 390.0" : "const MOVE_SPEED := 340.0");
 
   const readme = [
     "# " + gameName, "",
