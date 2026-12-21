@@ -22,7 +22,7 @@ export async function enforceAiRateLimit(
   bucket: string,
 ): Promise<NextResponse | null> {
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/+$/, "");
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 
   if (!redisUrl || !redisToken) {
     if (process.env.NODE_ENV !== "production") return null;
@@ -156,7 +156,7 @@ export async function enforceAccountAiQuota(request: Request): Promise<NextRespo
   }
 
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/+$/, "");
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
   if (!redisUrl || !redisToken) {
     if (process.env.NODE_ENV !== "production") return null;
     return NextResponse.json(
