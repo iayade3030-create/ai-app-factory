@@ -1,6 +1,6 @@
 # NEXORA AI — AI APP FACTORY
 
-NEXORA AI is an evolving AI app-building platform. The current runnable milestone generates **web-only HTML prototypes** through an OpenAI-compatible provider. It previews the result in a sandboxed iframe and lets the user download an `.html` file. Projects are currently stored in the browser that created them.
+NEXORA AI is an evolving AI app-building platform. The current prototype supports AI-generated web HTML prototypes, validated Android app specifications and Kotlin project exports, and an AI-assisted 2D Godot platformer workflow. Web prototypes preview in a sandboxed iframe; Godot projects can be downloaded as ZIP files and exported to debug APKs through GitHub Actions. Projects and game plans are stored locally in the browser that created them.
 
 ## Run locally
 
