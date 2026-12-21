@@ -101,7 +101,8 @@ export async function enforceAiRateLimit(
 }
 
 
-export const FREE_MONTHLY_AI_REQUESTS = 100;
+export export const FREE_MONTHLY_AI_REQUESTS = 100;
+export const ANONYMOUS_MONTHLY_AI_REQUESTS = 20;
 
 const reserveMonthlyQuotaScript = [
   "local current = tonumber(redis.call('GET', KEYS[1]) or '0')",
@@ -113,46 +114,65 @@ const reserveMonthlyQuotaScript = [
 ].join("\n");
 
 /**
- * Enforces one shared monthly AI-request allowance per authenticated account.
- * Anonymous users remain protected by the per-IP request limiter.
+ * Enforces one shared monthly AI allowance per authenticated account or source IP.
+ * Signed-in accounts receive 100 requests; anonymous IPs receive 20 requests.
  */
 export async function enforceAccountAiQuota(request: Request): Promise<NextResponse | null> {
   const accessToken = readCookie(request, "nexora_access");
-  if (!accessToken) return null;
-  const supabase = supabaseConfig();
-  if (!supabase) {
-    return NextResponse.json(
-      { error: "Account verification is temporarily unavailable." },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
-    );
-  }
+  let quotaIdentity: string;
+  let monthlyLimit: number;
 
-  let userId: string | undefined;
-  try {
-    const userResponse = await fetch(`${supabase.url}/auth/v1/user`, {
-      headers: { apikey: supabase.key, Authorization: `Bearer ${accessToken}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!userResponse.ok) {
+  if (accessToken) {
+    const supabase = supabaseConfig();
+    if (!supabase) {
       return NextResponse.json(
-        { error: "Your account session is no longer valid. Please sign in again." },
-        { status: 401, headers: { "Cache-Control": "no-store" } },
+        { error: "Account verification is temporarily unavailable." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
       );
     }
-    const user = await userResponse.json() as { id?: unknown };
-    if (typeof user.id !== "string" || !user.id) {
+
+    try {
+      const userResponse = await fetch(`${supabase.url}/auth/v1/user`, {
+        headers: { apikey: supabase.key, Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!userResponse.ok) {
+        return NextResponse.json(
+          { error: "Your account session is no longer valid. Please sign in again." },
+          { status: 401, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      const user = await userResponse.json() as { id?: unknown };
+      if (typeof user.id !== "string" || !user.id) {
+        return NextResponse.json(
+          { error: "Could not verify the signed-in account." },
+          { status: 401, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      quotaIdentity = `account:${user.id}`;
+      monthlyLimit = FREE_MONTHLY_AI_REQUESTS;
+    } catch {
       return NextResponse.json(
-        { error: "Could not verify the signed-in account." },
-        { status: 401, headers: { "Cache-Control": "no-store" } },
+        { error: "Could not verify the account for AI usage. Please try again." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
       );
     }
-    userId = user.id;
-  } catch {
-    return NextResponse.json(
-      { error: "Could not verify the account for AI usage. Please try again." },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
-    );
+  } else {
+    // The hosting proxy must overwrite these headers with the real client address.
+    const forwardedFor = request.headers.get("x-forwarded-for");
+    const clientIp =
+      request.headers.get("x-real-ip")?.trim() ||
+      forwardedFor?.split(",")[0]?.trim() ||
+      "";
+    if (!clientIp) {
+      return NextResponse.json(
+        { error: "Could not identify the request source. Please try again." },
+        { status: 400, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    quotaIdentity = `ip:${clientIp}`;
+    monthlyLimit = ANONYMOUS_MONTHLY_AI_REQUESTS;
   }
 
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/+$/, "");
@@ -168,8 +188,8 @@ export async function enforceAccountAiQuota(request: Request): Promise<NextRespo
   const now = new Date();
   const resetAt = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
   const ttlSeconds = Math.max(60, Math.ceil((resetAt - now.getTime()) / 1000));
-  const accountDigest = createHash("sha256").update(userId).digest("hex");
-  const key = `nexora:ai-monthly:${accountDigest}:${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  const identityDigest = createHash("sha256").update(quotaIdentity).digest("hex");
+  const key = `nexora:ai-monthly:${identityDigest}:${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 
   try {
     const response = await fetch(`${redisUrl}/pipeline`, {
@@ -179,7 +199,7 @@ export async function enforceAccountAiQuota(request: Request): Promise<NextRespo
         "Content-Type": "application/json",
       },
       body: JSON.stringify([
-        ["EVAL", reserveMonthlyQuotaScript, "1", key, String(FREE_MONTHLY_AI_REQUESTS), String(ttlSeconds)],
+        ["EVAL", reserveMonthlyQuotaScript, "1", key, String(monthlyLimit), String(ttlSeconds)],
       ]),
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
@@ -199,9 +219,9 @@ export async function enforceAccountAiQuota(request: Request): Promise<NextRespo
       const resetTimestamp = Math.floor((Date.now() + Math.max(1, ttl) * 1000) / 1000);
       return NextResponse.json(
         {
-          error: "You have reached the monthly AI request limit for this account.",
+          error: "You have reached the monthly AI request limit.",
           quota: {
-            limit: FREE_MONTHLY_AI_REQUESTS,
+            limit: monthlyLimit,
             used,
             remaining: 0,
             resetAt: new Date(resetTimestamp * 1000).toISOString(),
@@ -212,7 +232,7 @@ export async function enforceAccountAiQuota(request: Request): Promise<NextRespo
           headers: {
             "Cache-Control": "no-store",
             "Retry-After": String(Math.max(1, ttl)),
-            "X-Nexora-Quota-Limit": String(FREE_MONTHLY_AI_REQUESTS),
+            "X-Nexora-Quota-Limit": String(monthlyLimit),
             "X-Nexora-Quota-Remaining": "0",
           },
         },
