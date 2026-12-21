@@ -12,7 +12,8 @@ import {
 export const runtime = "nodejs";
 
 function safeUser(user: SupabaseUser) {
-  return { id: user.id, email: user.email ?? "", displayName: user.user_metadata?.display_name ?? "" };
+  const displayName = user.user_metadata?.display_name;
+  return { id: user.id, email: user.email ?? "", displayName: typeof displayName === "string" ? displayName.slice(0, 60) : "" };
 }
 
 function unavailable() {
