@@ -22,6 +22,9 @@ function unavailable() {
 }
 
 export async function GET(request: Request) {
+  const limited = await enforceAiRateLimit(request, "auth-session");
+  if (limited) return limited;
+
   const config = supabaseConfig();
   if (!config) return unavailable();
   const accessToken = readCookie(request, "nexora_access");
