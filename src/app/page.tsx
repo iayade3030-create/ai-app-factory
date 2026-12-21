@@ -285,7 +285,7 @@ export default function Home() {
         const savedGameSpec = window.localStorage.getItem(GODOT_SPEC_KEY);
         if (savedGameSpec) {
           const parsedGameSpec: unknown = JSON.parse(savedGameSpec);
-          if (isGodotSpec(parsedGameSpec)) setGodotSpec(parsedGameSpec);
+          if (isGodotSpec(parsedGameSpec)) { setGodotSpec(parsedGameSpec); setGodotTheme(parsedGameSpec.theme); setGodotDifficulty(parsedGameSpec.difficulty); }
           else window.localStorage.removeItem(GODOT_SPEC_KEY);
         }
       } catch {
@@ -666,9 +666,9 @@ export default function Home() {
                   <div className="flex flex-wrap items-center gap-2">
 {mode === "game" && <>
                     <label className="sr-only" htmlFor="godot-theme">{t.gameTheme}</label>
-                    <select id="godot-theme" value={godotTheme} onChange={(event) => { const value = event.target.value as GodotSpec["theme"]; setGodotTheme(value); setGodotSpec((current) => current ? { ...current, theme: value } : current); }} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="neon">{t.themeNeon}</option><option value="forest">{t.themeForest}</option><option value="sunset">{t.themeSunset}</option></select>
+                    <select id="godot-theme" value={godotTheme} onChange={(event) => { const value = event.target.value as GodotSpec["theme"]; setGodotTheme(value); if (godotSpec) { const next = { ...godotSpec, theme: value }; setGodotSpec(next); try { window.localStorage.setItem(GODOT_SPEC_KEY, JSON.stringify(next)); } catch { setError(t.backupInvalid); } } }} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="neon">{t.themeNeon}</option><option value="forest">{t.themeForest}</option><option value="sunset">{t.themeSunset}</option></select>
                     <label className="sr-only" htmlFor="godot-difficulty">{t.gameDifficulty}</label>
-                    <select id="godot-difficulty" value={godotDifficulty} onChange={(event) => { const value = event.target.value as GodotSpec["difficulty"]; setGodotDifficulty(value); setGodotSpec((current) => current ? { ...current, difficulty: value } : current); }} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="easy">{t.difficultyEasy}</option><option value="normal">{t.difficultyNormal}</option><option value="hard">{t.difficultyHard}</option></select>
+                    <select id="godot-difficulty" value={godotDifficulty} onChange={(event) => { const value = event.target.value as GodotSpec["difficulty"]; setGodotDifficulty(value); if (godotSpec) { const next = { ...godotSpec, difficulty: value }; setGodotSpec(next); try { window.localStorage.setItem(GODOT_SPEC_KEY, JSON.stringify(next)); } catch { setError(t.backupInvalid); } } }} className="rounded-lg border border-line bg-[#11141d] px-2 py-2 text-xs text-slate-300"><option value="easy">{t.difficultyEasy}</option><option value="normal">{t.difficultyNormal}</option><option value="hard">{t.difficultyHard}</option></select>
                     <button type="button" onClick={downloadGodotStarter} disabled={exportingGodot || !godotSpec} className="rounded-lg border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet transition hover:bg-violet/20 disabled:opacity-50">{exportingGodot ? t.exportingGodot : t.downloadGameProject}</button>
                     <button type="button" onClick={downloadGodotSpec} disabled={!godotSpec} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 disabled:opacity-40">{t.downloadGameSpec}</button>
                   </>}
