@@ -85,9 +85,6 @@ export async function POST(request: Request) {
     godot_spec: project.godotSpec ?? null,
   };
   if (project.id) record.id = project.id;
-  if (typeof project.updatedAt === "string" && !Number.isNaN(Date.parse(project.updatedAt))) {
-    record.updated_at = project.updatedAt;
-  }
 
   try {
     const result = await fetch(`${config.url}/rest/v1/projects?on_conflict=id`, {
