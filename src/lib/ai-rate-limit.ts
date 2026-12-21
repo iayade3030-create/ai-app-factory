@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { readCookie, supabaseConfig } from "@/lib/supabase-server";
 
 const WINDOW_SECONDS = 60;
 const MAX_REQUESTS_PER_WINDOW = 20;
@@ -94,6 +95,118 @@ export async function enforceAiRateLimit(
     console.error("NEXORA AI rate-limit store is unavailable");
     return NextResponse.json(
       { error: "AI generation is temporarily unavailable. Please try again shortly." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+}
+
+
+const FREE_MONTHLY_AI_GENERATIONS = 100;
+
+const reserveMonthlyQuotaScript = [
+  "local current = tonumber(redis.call('GET', KEYS[1]) or '0')",
+  "local limit = tonumber(ARGV[1])",
+  "if current >= limit then return {0, current, redis.call('TTL', KEYS[1])} end",
+  "local count = redis.call('INCR', KEYS[1])",
+  "if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[2]) end",
+  "return {1, count, redis.call('TTL', KEYS[1])}",
+].join("\n");
+
+/**
+ * Enforces one shared monthly AI-generation allowance per authenticated account.
+ * Anonymous users remain protected by the per-IP request limiter.
+ */
+export async function enforceAccountAiQuota(request: Request): Promise<NextResponse | null> {
+  const supabase = supabaseConfig();
+  const accessToken = readCookie(request, "nexora_access");
+  if (!supabase || !accessToken) return null;
+
+  let userId: string | undefined;
+  try {
+    const userResponse = await fetch(`${supabase.url}/auth/v1/user`, {
+      headers: { apikey: supabase.key, Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!userResponse.ok) return null;
+    const user = await userResponse.json() as { id?: unknown };
+    if (typeof user.id !== "string" || !user.id) return null;
+    userId = user.id;
+  } catch {
+    return NextResponse.json(
+      { error: "Could not verify the account for AI usage. Please try again." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/+$/, "");
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!redisUrl || !redisToken) {
+    if (process.env.NODE_ENV !== "production") return null;
+    return NextResponse.json(
+      { error: "AI usage limits are temporarily unavailable." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const now = new Date();
+  const resetAt = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  const ttlSeconds = Math.max(60, Math.ceil((resetAt - now.getTime()) / 1000));
+  const accountDigest = createHash("sha256").update(userId).digest("hex");
+  const key = `nexora:ai-monthly:${accountDigest}:${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+
+  try {
+    const response = await fetch(`${redisUrl}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${redisToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([
+        ["EVAL", reserveMonthlyQuotaScript, "1", key, String(FREE_MONTHLY_AI_GENERATIONS), String(ttlSeconds)],
+      ]),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) throw new Error("Quota store rejected the request");
+    const result = await response.json() as Array<{
+      result?: [number, number, number] | null;
+      error?: string;
+    }>;
+    const entry = result[0];
+    if (!entry || entry.error || !Array.isArray(entry.result)) {
+      throw new Error("Quota store returned an invalid response");
+    }
+
+    const [allowed, used, ttl] = entry.result;
+    if (allowed !== 1) {
+      const resetTimestamp = Math.floor((Date.now() + Math.max(1, ttl) * 1000) / 1000);
+      return NextResponse.json(
+        {
+          error: "You have reached the monthly AI generation limit for this account.",
+          quota: {
+            limit: FREE_MONTHLY_AI_GENERATIONS,
+            used,
+            remaining: 0,
+            resetAt: new Date(resetTimestamp * 1000).toISOString(),
+          },
+        },
+        {
+          status: 429,
+          headers: {
+            "Cache-Control": "no-store",
+            "Retry-After": String(Math.max(1, ttl)),
+            "X-Nexora-Quota-Limit": String(FREE_MONTHLY_AI_GENERATIONS),
+            "X-Nexora-Quota-Remaining": "0",
+          },
+        },
+      );
+    }
+    return null;
+  } catch {
+    console.error("NEXORA monthly AI quota store is unavailable");
+    return NextResponse.json(
+      { error: "AI usage limits are temporarily unavailable. Please try again shortly." },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
