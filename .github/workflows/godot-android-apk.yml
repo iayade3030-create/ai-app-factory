@@ -30,6 +30,10 @@ on:
         default: normal
         type: choice
         options: [easy, normal, hard]
+      game_spec:
+        description: "Optional JSON game specification downloaded from NEXORA"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -80,15 +84,23 @@ jobs:
           GAME_NAME: ${{ github.event.inputs.game_name || 'NEXORA Adventure' }}
           GAME_THEME: ${{ github.event.inputs.theme || 'neon' }}
           GAME_DIFFICULTY: ${{ github.event.inputs.difficulty || 'normal' }}
+          GAME_SPEC_JSON: ${{ github.event.inputs.game_spec || '' }}
         run: |
           python3 - <<'PY'
           import json, os
           from pathlib import Path
-          payload = {
-              "gameName": os.environ["GAME_NAME"][:40],
-              "theme": os.environ["GAME_THEME"],
-              "difficulty": os.environ["GAME_DIFFICULTY"],
-          }
+          raw_spec = os.environ.get("GAME_SPEC_JSON", "").strip()
+          if raw_spec:
+              spec = json.loads(raw_spec)
+              if not isinstance(spec, dict):
+                  raise SystemExit("game_spec must be a JSON object")
+              payload = {"spec": spec}
+          else:
+              payload = {
+                  "gameName": os.environ["GAME_NAME"][:40],
+                  "theme": os.environ["GAME_THEME"],
+                  "difficulty": os.environ["GAME_DIFFICULTY"],
+              }
           Path("/tmp/godot-request.json").write_text(json.dumps(payload), encoding="utf-8")
           PY
           curl --fail --silent --show-error \
