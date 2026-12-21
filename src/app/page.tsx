@@ -255,19 +255,21 @@ export default function Home() {
     const timer = window.setTimeout(() => {
       try {
         const saved = window.localStorage.getItem(STORAGE_KEY);
-        if (!saved) return;
-        const parsed: unknown = JSON.parse(saved);
-        if (!Array.isArray(parsed)) return;
-        const validProjects = parsed.filter(
-          (project): project is Project =>
-            typeof project?.id === "string" &&
-            typeof project?.name === "string" &&
-            typeof project?.prompt === "string" &&
-            typeof project?.html === "string" &&
-            typeof project?.updatedAt === "string",
-        );
-        setProjects(validProjects);
-        if (validProjects.length) setSelectedId(validProjects[0].id);
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            const validProjects = parsed.filter(
+              (project): project is Project =>
+                typeof project?.id === "string" &&
+                typeof project?.name === "string" &&
+                typeof project?.prompt === "string" &&
+                typeof project?.html === "string" &&
+                typeof project?.updatedAt === "string",
+            );
+            setProjects(validProjects);
+            if (validProjects.length) setSelectedId(validProjects[0].id);
+          }
+        }
       } catch {
         window.localStorage.removeItem(STORAGE_KEY);
       }
