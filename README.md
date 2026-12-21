@@ -22,6 +22,7 @@ The API key is read only by the server route. Never expose it in a `NEXT_PUBLIC_
 - Browser-local project history with optional Supabase account registration/login and cloud project synchronization.
 - Server-side Supabase Auth sessions stored in HttpOnly cookies; PostgreSQL project storage protected by Row Level Security (RLS).
 - Shared Upstash Redis rate limits: 10 authentication requests/minute and 20 requests/minute for session, cloud project, and AI-generation buckets (per client IP). IPs are SHA-256 hashed in Redis key names; production fails closed when Redis is not configured.
+- Authenticated accounts share a 100-request monthly AI allowance across web, Android-spec, and Godot-spec generation. The counter is atomic, resets at the start of each UTC month, and is keyed by a SHA-256 digest of the verified Supabase user ID. Anonymous use remains IP-limited.
 - Request validation, request-size limits, output-size limits, provider timeouts, and generic provider error responses.
 - GitHub Actions checks for linting, TypeScript, and production builds.
 - A minimal native Kotlin Android starter project under `templates/android`.
