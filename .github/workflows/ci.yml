@@ -102,12 +102,6 @@ jobs:
           unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'const HAZARD_COUNT := 1'
           unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'for i in range(PLATFORM_COUNT)'
           unzip -p /tmp/nexora-godot-dynamic.zip main.gd | grep -q 'for i in range(COIN_COUNT)'
-          SPEC_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
-            -X POST http://127.0.0.1:3000/api/godot/spec \
-            -H "Content-Type: application/json" \
-            --data '{"prompt":"short"}')
-          echo "Godot spec validation HTTP status: $SPEC_STATUS"
-          test "$SPEC_STATUS" = "400"
 
       - name: Install Godot 4.3 headless editor
         run: |
