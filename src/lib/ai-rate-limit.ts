@@ -179,7 +179,7 @@ export async function enforceAccountAiQuota(request: Request): Promise<NextRespo
         "Content-Type": "application/json",
       },
       body: JSON.stringify([
-        ["EVAL", reserveMonthlyQuotaScript, "1", key, String(FREE_MONTHLY_AI_GENERATIONS), String(ttlSeconds)],
+        ["EVAL", reserveMonthlyQuotaScript, "1", key, String(FREE_MONTHLY_AI_REQUESTS), String(ttlSeconds)],
       ]),
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
@@ -201,7 +201,7 @@ export async function enforceAccountAiQuota(request: Request): Promise<NextRespo
         {
           error: "You have reached the monthly AI request limit for this account.",
           quota: {
-            limit: FREE_MONTHLY_AI_GENERATIONS,
+            limit: FREE_MONTHLY_AI_REQUESTS,
             used,
             remaining: 0,
             resetAt: new Date(resetTimestamp * 1000).toISOString(),
@@ -212,7 +212,7 @@ export async function enforceAccountAiQuota(request: Request): Promise<NextRespo
           headers: {
             "Cache-Control": "no-store",
             "Retry-After": String(Math.max(1, ttl)),
-            "X-Nexora-Quota-Limit": String(FREE_MONTHLY_AI_GENERATIONS),
+            "X-Nexora-Quota-Limit": String(FREE_MONTHLY_AI_REQUESTS),
             "X-Nexora-Quota-Remaining": "0",
           },
         },
