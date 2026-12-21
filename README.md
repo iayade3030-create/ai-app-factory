@@ -23,19 +23,23 @@ The API key is read only by the server route. Never expose it in a `NEXT_PUBLIC_
 - A minimal native Kotlin Android starter project under `templates/android`.
 - An Android mode that converts prompts into validated app specifications (1–5 screens and a fixed set of safe UI components).
 - A downloadable Godot 4 2D platformer starter ZIP with physics-based movement, collidable platforms, collectible coins, hazards, lives, score HUD, restart, and touchscreen controls on compatible devices. This is a starter template, not AI-generated full games.
+- Safe Godot game customization with three visual themes and three difficulty levels; selected difficulty persists after respawn.
+- A Godot 4.3 Android export workflow that builds and verifies an installable, debug-signed APK from the generated game project. It is manually triggered from GitHub Actions and uploads a 7-day artifact.
 - Native Kotlin project ZIP export from the validated specification, ready to open in Android Studio.
 - An Android GitHub Actions workflow that compiles a representative project generated through the real `/api/android/project` endpoint.
 - Optional manual APK builds from a supplied validated Android specification using the workflow's `android_spec` input. The custom APK is uploaded as a short-lived debug artifact.
 
 ## Not implemented yet
 
-Real user accounts, session/JWT authentication, PostgreSQL persistence, durable per-user quotas, cloud build queues, automatic on-demand builds for each end user, APK/AAB signing, full AI-driven Godot game generation, advanced 3D games, and desktop exports are **not implemented**. The current Godot feature is only a small 2D starter template. Manual custom APK builds require repository Actions access and are not a user-facing build service.
+Real user accounts, session/JWT authentication, PostgreSQL persistence, durable per-user quotas, cloud build queues, automatic on-demand builds for each end user, production APK/AAB signing, full AI-driven Godot game generation, advanced 3D games, and desktop exports are **not implemented**. The current Godot feature is a customizable 2D starter platformer, not a full AI game generator. The manual Android APK workflow requires repository Actions access and produces a debug build for testing, not a Play Store release.
 
 The generation endpoints still have no end-user authentication or durable distributed rate limiter. Do not expose them publicly with a paid provider key until both are added. The in-browser project history is not a backup and does not sync between devices.
 
 To export a prompt-generated Android source project, select **Android app** in the workspace, describe the app, then choose **Download Android project**. Open the ZIP contents as a project in Android Studio and build it locally. This downloads source code, not an APK.
 
-To prepare a custom debug APK, generate an Android specification and choose **Download APK spec**. Open the linked Android APK workflow, choose **Run workflow**, and paste the JSON file contents into `android_spec`. When the run succeeds, download `nexora-android-custom-debug` from its artifacts. This manual path requires repository Actions access and produces an unsigned debug APK; it is not an automatic public build service.
+To build a Godot Android test APK, open [the Godot Android workflow](https://github.com/iayade3030-create/ai-app-factory/actions/workflows/godot-android-apk.yml), choose **Run workflow**, enter the game title, theme, and difficulty, then download `nexora-godot-android-debug` from the completed run. The artifact expires after 7 days. The workflow uses a temporary debug keystore and is not suitable for publishing to Google Play.
+
+To prepare a custom Android app debug APK, generate an Android specification and choose **Download APK spec**. Open the linked Android APK workflow, choose **Run workflow**, and paste the JSON file contents into `android_spec`. When the run succeeds, download `nexora-android-custom-debug` from its artifacts. This manual path requires repository Actions access and produces an unsigned debug APK; it is not an automatic public build service.
 
 For an authorized repository collaborator to build a custom debug APK: open [the Android APK workflow](https://github.com/iayade3030-create/ai-app-factory/actions/workflows/android-apk.yml), choose **Run workflow**, and paste the raw JSON Android specification object (the `spec` value returned by `/api/android/spec`) into the optional `android_spec` field. The specification must fit the API's 16 KB request limit and pass server validation. Download `nexora-android-custom-debug` from the completed run. It is an unsigned debug APK for testing, not a production release. Leaving the field empty runs only the starter and representative smoke-test builds.
 
