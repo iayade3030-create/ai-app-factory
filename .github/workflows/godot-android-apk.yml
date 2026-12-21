@@ -217,7 +217,7 @@ jobs:
           GODOT=/tmp/godot-editor/Godot_v4.3-stable_linux.x86_64
           "$GODOT" --headless --editor --path /tmp/nexora-godot-project --import --quit
           mkdir -p /tmp/nexora-apk
-          "$GODOT" --headless --path /tmp/nexora-godot-project \
+          "$GODOT" --headless --verbose --path /tmp/nexora-godot-project \
             --export-debug "Android" /tmp/nexora-apk/nexora-game-debug.apk
           test -s /tmp/nexora-apk/nexora-game-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose /tmp/nexora-apk/nexora-game-debug.apk
