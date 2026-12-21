@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { enforceAiRateLimit } from "@/lib/ai-rate-limit";
+import { enforceAccountAiQuota, enforceAiRateLimit } from "@/lib/ai-rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 90;
@@ -110,6 +110,9 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.AI_API_KEY;
   if (!apiKey) return error("AI is not configured. Add AI_API_KEY to the server environment.", 503);
+
+  const quotaResponse = await enforceAccountAiQuota(request);
+  if (quotaResponse) return quotaResponse;
 
   let baseUrl = process.env.AI_BASE_URL || "https://api.openai.com/v1";
   while (baseUrl.endsWith("/")) baseUrl = baseUrl.slice(0, -1);
