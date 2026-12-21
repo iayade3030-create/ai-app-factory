@@ -76,10 +76,20 @@ jobs:
             --data '{"gameName":"NEXORA Custom CI","theme":"forest","difficulty":"hard"}' \
             -o /tmp/nexora-godot-custom.zip
           unzip -t /tmp/nexora-godot-custom.zip
-          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'const STARTING_LIVES := 2'
-          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q '    lives = STARTING_LIVES'
-          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'const MOVE_SPEED := 390.0'
-          unzip -p /tmp/nexora-godot-custom.zip main.gd | grep -q 'Color(0.20, 0.48, 0.34)'
+          python3 - <<'PY'
+          import zipfile
+          source = zipfile.ZipFile("/tmp/nexora-godot-custom.zip").read("main.gd").decode()
+          required = [
+              "const STARTING_LIVES := 2",
+              "    lives = STARTING_LIVES",
+              "const MOVE_SPEED := 390.0",
+              "Color(0.20, 0.48, 0.34)",
+          ]
+          for item in required:
+              if item not in source:
+                  raise SystemExit("Missing expected custom Godot setting: " + item)
+              print("Verified custom setting:", item)
+          PY
           THEME_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
             -X POST http://127.0.0.1:3000/api/godot/project \
             -H "Content-Type: application/json" \
