@@ -133,7 +133,7 @@ export async function POST(request: Request) {
   const platformColor = theme === "forest" ? "Color(0.20, 0.48, 0.34)" : theme === "sunset" ? "Color(0.72, 0.32, 0.28)" : "Color(0.32, 0.40, 0.62)";
   const backgroundColor = theme === "forest" ? "Color(0.035, 0.10, 0.07, 1)" : theme === "sunset" ? "Color(0.14, 0.055, 0.08, 1)" : "Color(0.055, 0.07, 0.12, 1)";
   const startingLives = difficulty === "easy" ? 5 : difficulty === "hard" ? 2 : 3;
-  const moveSpeed = difficulty === "hard" ? 390.0 : 340.0;
+  const moveSpeed = difficulty === "hard" ? "390.0" : "340.0";
 
   const project = [
     "config_version=5", "", "[application]",
