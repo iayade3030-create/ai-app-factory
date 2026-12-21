@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceAiRateLimit } from "@/lib/ai-rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 90;
@@ -105,6 +106,9 @@ function validateSpec(value: unknown): AndroidSpec | null {
 }
 
 export async function POST(request: Request) {
+  const rateLimitResponse = await enforceAiRateLimit(request, "android");
+  if (rateLimitResponse) return rateLimitResponse;
+
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > MAX_BODY_BYTES) return error("Request body is too large.", 413);
 

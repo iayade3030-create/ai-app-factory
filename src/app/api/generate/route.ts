@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceAiRateLimit } from "@/lib/ai-rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 90;
@@ -53,6 +54,9 @@ async function readJsonLimited(request: Request): Promise<unknown> {
 }
 
 export async function POST(request: Request) {
+  const rateLimitResponse = await enforceAiRateLimit(request, "web");
+  if (rateLimitResponse) return rateLimitResponse;
+
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > MAX_BODY_BYTES) {
     return jsonError("Request body is too large.", 413);
