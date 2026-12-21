@@ -101,7 +101,7 @@ export async function enforceAiRateLimit(
 }
 
 
-const FREE_MONTHLY_AI_GENERATIONS = 100;
+const FREE_MONTHLY_AI_REQUESTS = 100;
 
 const reserveMonthlyQuotaScript = [
   "local current = tonumber(redis.call('GET', KEYS[1]) or '0')",
@@ -113,13 +113,19 @@ const reserveMonthlyQuotaScript = [
 ].join("\n");
 
 /**
- * Enforces one shared monthly AI-generation allowance per authenticated account.
+ * Enforces one shared monthly AI-request allowance per authenticated account.
  * Anonymous users remain protected by the per-IP request limiter.
  */
 export async function enforceAccountAiQuota(request: Request): Promise<NextResponse | null> {
-  const supabase = supabaseConfig();
   const accessToken = readCookie(request, "nexora_access");
-  if (!supabase || !accessToken) return null;
+  if (!accessToken) return null;
+  const supabase = supabaseConfig();
+  if (!supabase) {
+    return NextResponse.json(
+      { error: "Account verification is temporarily unavailable." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   let userId: string | undefined;
   try {
@@ -128,9 +134,19 @@ export async function enforceAccountAiQuota(request: Request): Promise<NextRespo
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
     });
-    if (!userResponse.ok) return null;
+    if (!userResponse.ok) {
+      return NextResponse.json(
+        { error: "Your account session is no longer valid. Please sign in again." },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     const user = await userResponse.json() as { id?: unknown };
-    if (typeof user.id !== "string" || !user.id) return null;
+    if (typeof user.id !== "string" || !user.id) {
+      return NextResponse.json(
+        { error: "Could not verify the signed-in account." },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     userId = user.id;
   } catch {
     return NextResponse.json(
@@ -183,7 +199,7 @@ export async function enforceAccountAiQuota(request: Request): Promise<NextRespo
       const resetTimestamp = Math.floor((Date.now() + Math.max(1, ttl) * 1000) / 1000);
       return NextResponse.json(
         {
-          error: "You have reached the monthly AI generation limit for this account.",
+          error: "You have reached the monthly AI request limit for this account.",
           quota: {
             limit: FREE_MONTHLY_AI_GENERATIONS,
             used,
