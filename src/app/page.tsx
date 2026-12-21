@@ -61,6 +61,9 @@ type Project = {
   updatedAt: string;
 };
 
+
+type Account = { id: string; email: string; displayName: string };
+
 const STORAGE_KEY = "nexora-projects-v1";
 const ANDROID_SPEC_KEY = "nexora-android-spec-v1";
 const GODOT_SPEC_KEY = "nexora-godot-spec-v1";
@@ -242,6 +245,15 @@ export default function Home() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authName, setAuthName] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
+  const [cloudLoading, setCloudLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const t = copy[language];
@@ -297,12 +309,171 @@ export default function Home() {
     return () => window.clearTimeout(timer);
   }, []);
 
+
+  async function syncCloudProjects(localProjects: Project[]) {
+    setCloudLoading(true);
+    try {
+      const response = await fetch("/api/projects", { cache: "no-store" });
+      const result: unknown = await response.json().catch(() => null);
+      if (!response.ok || typeof result !== "object" || result === null || !("projects" in result) || !Array.isArray(result.projects)) {
+        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
+          ? result.error
+          : (language === "ar" ? "تعذرت مزامنة المشاريع السحابية." : "Could not sync cloud projects.");
+        throw new Error(message);
+      }
+
+      const cloudProjects: Project[] = result.projects.flatMap((item: unknown) => {
+        if (typeof item !== "object" || item === null || Array.isArray(item)) return [];
+        const row = item as Record<string, unknown>;
+        if (
+          typeof row.id !== "string" || typeof row.name !== "string" ||
+          typeof row.prompt !== "string" || typeof row.html !== "string" ||
+          typeof row.updated_at !== "string"
+        ) return [];
+        return [{
+          id: row.id,
+          name: row.name,
+          prompt: row.prompt,
+          html: row.html,
+          updatedAt: row.updated_at,
+        }];
+      });
+
+      const merged = new Map(localProjects.map((project) => [project.id, project]));
+      const cloudById = new Map(cloudProjects.map((project) => [project.id, project]));
+      for (const cloudProject of cloudProjects) {
+        const localProject = merged.get(cloudProject.id);
+        if (!localProject || cloudProject.updatedAt >= localProject.updatedAt) {
+          merged.set(cloudProject.id, cloudProject);
+        }
+      }
+      const nextProjects = Array.from(merged.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      setProjects(nextProjects);
+      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextProjects)); } catch { /* Keep cloud data in memory. */ }
+
+      const uploads = nextProjects.filter((project) => {
+        const cloudProject = cloudById.get(project.id);
+        return !cloudProject || project.updatedAt > cloudProject.updatedAt;
+      });
+      const uploadResults = await Promise.all(uploads.map((project) => fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(project),
+      })));
+      if (uploadResults.some((item) => !item.ok)) {
+        throw new Error(language === "ar" ? "تم تسجيل الدخول، لكن بعض المشاريع لم تُرفع." : "Signed in, but some projects could not be uploaded.");
+      }
+      setNotice(language === "ar" ? "تمت مزامنة مشاريعك مع السحابة." : "Your projects are synced to the cloud.");
+    } finally {
+      setCloudLoading(false);
+    }
+  }
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (authBusy) return;
+    setAuthBusy(true);
+    setAuthMessage("");
+    try {
+      const response = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: authMode,
+          email: authEmail,
+          password: authPassword,
+          displayName: authName,
+        }),
+      });
+      const result: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
+          ? result.error
+          : (language === "ar" ? "تعذر إتمام العملية." : "Authentication failed.");
+        throw new Error(message);
+      }
+      if (typeof result === "object" && result !== null && "requiresEmailConfirmation" in result && result.requiresEmailConfirmation === true) {
+        setAuthMessage(language === "ar" ? "تحقق من بريدك الإلكتروني لتأكيد الحساب، ثم سجّل الدخول." : "Check your email to confirm your account, then sign in.");
+        return;
+      }
+      if (typeof result !== "object" || result === null || !("user" in result) || typeof result.user !== "object" || result.user === null) {
+        throw new Error(language === "ar" ? "استجابة الحساب غير صالحة." : "Invalid account response.");
+      }
+      setAccount(result.user as Account);
+      setAuthOpen(false);
+      setAuthPassword("");
+      await syncCloudProjects(projects);
+    } catch (cause) {
+      setAuthMessage(cause instanceof Error ? cause.message : (language === "ar" ? "حدث خطأ غير متوقع." : "An unexpected error occurred."));
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function logout() {
+    try {
+      const response = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "logout" }),
+      });
+      if (!response.ok) throw new Error("LOGOUT_FAILED");
+      setAccount(null);
+      setNotice(language === "ar" ? "تم تسجيل الخروج. بقيت النسخة المحلية على هذا الجهاز." : "Signed out. Your local copy remains on this device.");
+    } catch {
+      setError(language === "ar" ? "تعذر تسجيل الخروج الآن." : "Could not sign out right now.");
+    }
+  }
+
+
+  useEffect(() => {
+    let active = true;
+    async function restoreAccount() {
+      try {
+        const response = await fetch("/api/auth", { cache: "no-store" });
+        if (!response.ok) return;
+        const result: unknown = await response.json();
+        if (typeof result !== "object" || result === null || !("user" in result) || !result.user) return;
+        if (!active) return;
+        setAccount(result.user as Account);
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        let localProjects: Project[] = [];
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            localProjects = parsed.filter((project): project is Project =>
+              typeof project?.id === "string" && typeof project?.name === "string" &&
+              typeof project?.prompt === "string" && typeof project?.html === "string" &&
+              typeof project?.updatedAt === "string"
+            );
+          }
+        }
+        await syncCloudProjects(localProjects);
+      } catch {
+        if (active) setNotice(language === "ar" ? "تعذر الاتصال بالسحابة؛ يمكنك متابعة العمل محلياً." : "Cloud unavailable; you can continue working locally.");
+      }
+    }
+    void restoreAccount();
+    return () => { active = false; };
+  }, []);
+
   function persistProjects(nextProjects: Project[]) {
     setProjects(nextProjects);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextProjects));
     } catch {
       setError(language === "ar" ? "تعذّر حفظ المشروع محلياً. قد تكون مساحة التخزين ممتلئة." : "Could not save locally. Browser storage may be full.");
+    }
+    if (account) {
+      void Promise.all(nextProjects.map((project) => fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(project),
+      }))).then((responses) => {
+        if (responses.some((response) => !response.ok)) {
+          setError(language === "ar" ? "حُفظت المشاريع محلياً، لكن تعذرت مزامنتها كلها." : "Projects were saved locally, but cloud sync was incomplete.");
+        }
+      }).catch(() => setError(language === "ar" ? "حُفظت المشاريع محلياً، وتعذرت المزامنة السحابية." : "Projects were saved locally; cloud sync failed."));
     }
   }
 
@@ -467,6 +638,11 @@ export default function Home() {
     if (!window.confirm(t.confirmDelete)) return;
     const nextProjects = projects.filter((project) => project.id !== projectId);
     persistProjects(nextProjects);
+    if (account) {
+      void fetch("/api/projects?id=" + encodeURIComponent(projectId), { method: "DELETE" })
+        .then((response) => { if (!response.ok) setError(language === "ar" ? "حُذف محلياً، لكن تعذر حذفه من السحابة." : "Deleted locally, but cloud deletion failed."); })
+        .catch(() => setError(language === "ar" ? "حُذف محلياً، لكن تعذر حذفه من السحابة." : "Deleted locally, but cloud deletion failed."));
+    }
     if (selectedId === projectId) setSelectedId(nextProjects[0]?.id ?? null);
   }
 
@@ -590,11 +766,47 @@ export default function Home() {
             </div>
             <div className="hidden text-sm text-slate-500 lg:block">{t.navWorkspace} <span className="mx-2 text-slate-700">/</span> <span className="text-slate-200">{t.available}</span></div>
             <div className="ms-auto flex items-center gap-3">
-              <span className="hidden rounded-full border border-line px-3 py-1.5 text-xs text-slate-400 sm:inline">{t.savedLocally}</span>
+              <span className="hidden rounded-full border border-line px-3 py-1.5 text-xs text-slate-400 sm:inline">{account ? (cloudLoading ? (language === "ar" ? "جارٍ المزامنة..." : "Syncing...") : (language === "ar" ? "حساب سحابي" : "Cloud account")) : t.savedLocally}</span>
+              {account ? (
+                <>
+                  <span className="hidden max-w-[150px] truncate text-xs text-slate-400 md:inline">{account.email}</span>
+                  <button onClick={logout} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-red-400/50">{language === "ar" ? "خروج" : "Sign out"}</button>
+                </>
+              ) : (
+                <button onClick={() => { setAuthMode("login"); setAuthOpen(true); setAuthMessage(""); }} className="rounded-lg border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet transition hover:bg-violet/20">{language === "ar" ? "تسجيل الدخول" : "Sign in"}</button>
+              )}
               <button onClick={() => setLanguage(language === "ar" ? "en" : "ar")} className="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-violet/60 hover:text-white">{t.language}</button>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-panel text-sm text-violet">N</div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-panel text-sm text-violet">{account ? account.email.slice(0, 1).toUpperCase() : "N"}</div>
             </div>
           </header>
+
+
+          {authOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="nexora-auth-title">
+              <div className="w-full max-w-md rounded-2xl border border-line bg-[#11141d] p-6 shadow-2xl">
+                <div className="mb-5 flex items-center justify-between">
+                  <h2 id="nexora-auth-title" className="text-lg font-bold text-white">{authMode === "login" ? (language === "ar" ? "تسجيل الدخول إلى NEXORA" : "Sign in to NEXORA") : (language === "ar" ? "إنشاء حساب جديد" : "Create your account")}</h2>
+                  <button type="button" onClick={() => setAuthOpen(false)} aria-label={language === "ar" ? "إغلاق" : "Close"} className="rounded-lg border border-line px-3 py-1 text-slate-400 hover:text-white">×</button>
+                </div>
+                <form onSubmit={submitAuth} className="space-y-4">
+                  {authMode === "register" && (
+                    <label className="block text-xs text-slate-400">{language === "ar" ? "الاسم (اختياري)" : "Name (optional)"}
+                      <input value={authName} onChange={(event) => setAuthName(event.target.value)} maxLength={60} autoComplete="name" className="mt-2 w-full rounded-xl border border-line bg-black/20 px-4 py-3 text-sm text-white outline-none focus:border-violet/60" />
+                    </label>
+                  )}
+                  <label className="block text-xs text-slate-400">{language === "ar" ? "البريد الإلكتروني" : "Email"}
+                    <input type="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} autoComplete="email" className="mt-2 w-full rounded-xl border border-line bg-black/20 px-4 py-3 text-sm text-white outline-none focus:border-violet/60" />
+                  </label>
+                  <label className="block text-xs text-slate-400">{language === "ar" ? "كلمة المرور (8 أحرف على الأقل)" : "Password (at least 8 characters)"}
+                    <input type="password" required minLength={8} maxLength={128} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} autoComplete={authMode === "login" ? "current-password" : "new-password"} className="mt-2 w-full rounded-xl border border-line bg-black/20 px-4 py-3 text-sm text-white outline-none focus:border-violet/60" />
+                  </label>
+                  {authMessage && <p role="alert" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200">{authMessage}</p>}
+                  <button disabled={authBusy} className="w-full rounded-xl bg-violet px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{authBusy ? (language === "ar" ? "يرجى الانتظار..." : "Please wait...") : (authMode === "login" ? (language === "ar" ? "دخول" : "Sign in") : (language === "ar" ? "إنشاء الحساب" : "Create account"))}</button>
+                </form>
+                <button type="button" onClick={() => { setAuthMode(authMode === "login" ? "register" : "login"); setAuthMessage(""); }} className="mt-4 w-full text-center text-xs text-violet hover:text-white">{authMode === "login" ? (language === "ar" ? "ليس لديك حساب؟ أنشئ حساباً" : "New here? Create an account") : (language === "ar" ? "لديك حساب بالفعل؟ سجّل الدخول" : "Already have an account? Sign in")}</button>
+              </div>
+            </div>
+          )}
 
           <div className="grid min-h-[calc(100vh-77px)] xl:grid-cols-[minmax(0,1.05fr)_minmax(380px,.95fr)]">
             <div className="px-5 py-10 sm:px-8 lg:px-12 lg:py-14">
