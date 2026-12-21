@@ -101,7 +101,7 @@ export async function enforceAiRateLimit(
 }
 
 
-const FREE_MONTHLY_AI_REQUESTS = 100;
+export const FREE_MONTHLY_AI_REQUESTS = 100;
 
 const reserveMonthlyQuotaScript = [
   "local current = tonumber(redis.call('GET', KEYS[1]) or '0')",
