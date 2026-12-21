@@ -67,7 +67,7 @@ async function readLimitedJson(request: Request): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > 2048) {
+      if (total > 16_384) {
         await reader.cancel();
         throw new Error("BODY_TOO_LARGE");
       }
@@ -93,7 +93,7 @@ function safeGameName(value: unknown): string | null {
 
 export async function POST(request: Request) {
   const length = Number(request.headers.get("content-length") || 0);
-  if (length > 2048) return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
+  if (length > 16_384) return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
   let body: unknown;
   try {
     body = await readLimitedJson(request);
@@ -104,16 +104,36 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 });
   }
   const input = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
-  const gameName = safeGameName(input.gameName);
+  const spec = input.spec === undefined
+    ? input
+    : typeof input.spec === "object" && input.spec !== null && !Array.isArray(input.spec)
+      ? input.spec as Record<string, unknown>
+      : null;
+  if (!spec) return NextResponse.json({ error: "A valid game specification is required." }, { status: 422 });
+  const gameName = safeGameName(spec.gameName ?? input.gameName);
   if (!gameName) return NextResponse.json({ error: "Enter a game name between 2 and 40 characters." }, { status: 422 });
-  const theme = input.theme === undefined ? "neon" : input.theme;
-  const difficulty = input.difficulty === undefined ? "normal" : input.difficulty;
+  const theme = spec.theme === undefined ? "neon" : spec.theme;
+  const difficulty = spec.difficulty === undefined ? "normal" : spec.difficulty;
+  const platformCount = spec.platformCount === undefined ? 4 : spec.platformCount;
+  const coinCount = spec.coinCount === undefined ? 4 : spec.coinCount;
+  const hazardCount = spec.hazardCount === undefined ? 2 : spec.hazardCount;
+  const levelLength = spec.levelLength === undefined ? 1800 : spec.levelLength;
   if (!["neon", "forest", "sunset"].includes(String(theme))) {
     return NextResponse.json({ error: "Choose a supported game theme." }, { status: 422 });
   }
   if (!["easy", "normal", "hard"].includes(String(difficulty))) {
     return NextResponse.json({ error: "Choose a supported difficulty." }, { status: 422 });
   }
+  if (!Number.isInteger(platformCount) || Number(platformCount) < 3 || Number(platformCount) > 8 ||
+      !Number.isInteger(coinCount) || Number(coinCount) < 4 || Number(coinCount) > 12 ||
+      !Number.isInteger(hazardCount) || Number(hazardCount) < 0 || Number(hazardCount) > 5 ||
+      !Number.isInteger(levelLength) || Number(levelLength) < 1400 || Number(levelLength) > 2600) {
+    return NextResponse.json({ error: "The game specification contains unsupported level values." }, { status: 422 });
+  }
+  const platformColor = theme === "forest" ? "Color(0.20, 0.48, 0.34)" : theme === "sunset" ? "Color(0.72, 0.32, 0.28)" : "Color(0.32, 0.40, 0.62)";
+  const backgroundColor = theme === "forest" ? "Color(0.035, 0.10, 0.07, 1)" : theme === "sunset" ? "Color(0.14, 0.055, 0.08, 1)" : "Color(0.055, 0.07, 0.12, 1)";
+  const startingLives = difficulty === "easy" ? 5 : difficulty === "hard" ? 2 : 3;
+  const moveSpeed = difficulty === "hard" ? 390.0 : 340.0;
 
   const project = [
     "config_version=5", "", "[application]",
@@ -124,7 +144,7 @@ export async function POST(request: Request) {
     "[rendering]", 'renderer/rendering_method="gl_compatibility"',
     'renderer/rendering_method.mobile="gl_compatibility"',
     "textures/vram_compression/import_etc2_astc=true",
-    'environment/defaults/default_clear_color=Color(0.055, 0.07, 0.12, 1)', ""
+    'environment/defaults/default_clear_color=' + backgroundColor, ""
   ].join("\n");
 
   const scene = [
@@ -135,15 +155,20 @@ export async function POST(request: Request) {
 
   const script = [
     "extends Node2D", "",
-    "const LEVEL_WIDTH := 1800.0",
+    "const LEVEL_WIDTH := " + levelLength + ".0",
     "const FLOOR_Y := 650.0",
     "const PLAYER_START := Vector2(100, 560)",
-    "const MOVE_SPEED := 340.0",
+    "const PLATFORM_COUNT := " + platformCount,
+    "const COIN_COUNT := " + coinCount,
+    "const HAZARD_COUNT := " + hazardCount,
+    "const PLATFORM_COLOR := " + platformColor,
+    "const STARTING_LIVES := " + startingLives,
+    "const MOVE_SPEED := " + moveSpeed,
     "const JUMP_VELOCITY := -620.0",
     "",
     "var player: CharacterBody2D",
     "var score := 0",
-    "var lives := 3",
+    "var lives := STARTING_LIVES",
     "var score_label: Label",
     "var message_label: Label",
     "var coin_nodes: Array[Area2D] = []",
@@ -158,16 +183,20 @@ export async function POST(request: Request) {
     "",
     "func _build_level() -> void:",
     "    _make_platform(Vector2(LEVEL_WIDTH / 2.0, FLOOR_Y + 40), Vector2(LEVEL_WIDTH, 80), Color(0.16, 0.25, 0.23))",
-    "    _make_platform(Vector2(360, 520), Vector2(230, 24), Color(0.32, 0.40, 0.62))",
-    "    _make_platform(Vector2(700, 430), Vector2(220, 24), Color(0.32, 0.40, 0.62))",
-    "    _make_platform(Vector2(1030, 520), Vector2(230, 24), Color(0.32, 0.40, 0.62))",
-    "    _make_platform(Vector2(1400, 420), Vector2(250, 24), Color(0.32, 0.40, 0.62))",
-    "    _make_coin(Vector2(350, 465))",
-    "    _make_coin(Vector2(700, 365))",
-    "    _make_coin(Vector2(1040, 465))",
-    "    _make_coin(Vector2(1400, 355))",
-    "    _make_hazard(Vector2(560, 590))",
-    "    _make_hazard(Vector2(1180, 590))",
+    "    for i in range(PLATFORM_COUNT):",
+    "        var platform_x := 300.0 + float(i) * ((LEVEL_WIDTH - 600.0) / float(max(1, PLATFORM_COUNT - 1)))",
+    "        var platform_y := 520.0 - float(i % 2) * 80.0",
+    "        _make_platform(Vector2(platform_x, platform_y), Vector2(210, 24), PLATFORM_COLOR)",
+    "    _build_collectibles()",
+    "    for i in range(HAZARD_COUNT):",
+    "        var hazard_x := 520.0 + float(i) * ((LEVEL_WIDTH - 1040.0) / float(max(1, HAZARD_COUNT - 1)))",
+    "        _make_hazard(Vector2(hazard_x, FLOOR_Y - 60.0))",
+    "",
+    "func _build_collectibles() -> void:",
+    "    for i in range(COIN_COUNT):",
+    "        var coin_x := 260.0 + float(i) * ((LEVEL_WIDTH - 520.0) / float(max(1, COIN_COUNT - 1)))",
+    "        var coin_y := 465.0 - float(i % 2) * 80.0",
+    "        _make_coin(Vector2(coin_x, coin_y))",
     "",
     "func _make_platform(position: Vector2, size: Vector2, tint: Color) -> void:",
     "    var platform := StaticBody2D.new()",
@@ -310,27 +339,24 @@ export async function POST(request: Request) {
     "    coin.queue_free()",
     "    score += 1",
     "    _update_hud()",
-    "    if score == 4:",
+    "    if score == COIN_COUNT:",
     "        finished = true",
     "        message_label.text = \"Level complete! Press R to play again.\"",
     "",
     "func _update_hud() -> void:",
-    "    score_label.text = \"COINS: %d / 4   LIVES: %d\" % [score, lives]",
+    "    score_label.text = \"COINS: %d / %d   LIVES: %d\" % [score, COIN_COUNT, lives]",
     "    if not finished:",
     "        message_label.text = \"Move: arrows   Jump: Space / Enter   Restart: R\"",
     "",
     "func _reset_level() -> void:",
     "    score = 0",
-    "    lives = 3",
+    "    lives = STARTING_LIVES",
     "    finished = false",
     "    for coin in coin_nodes:",
     "        if is_instance_valid(coin):",
     "            coin.queue_free()",
     "    coin_nodes.clear()",
-    "    _make_coin(Vector2(350, 465))",
-    "    _make_coin(Vector2(700, 365))",
-    "    _make_coin(Vector2(1040, 465))",
-    "    _make_coin(Vector2(1400, 355))",
+    "    _build_collectibles()",
     "    player.position = PLAYER_START",
     "    player.velocity = Vector2.ZERO",
     "    _update_hud()",
@@ -339,11 +365,7 @@ export async function POST(request: Request) {
     "    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:",
     "        _reset_level()",
     ""
-  ].join("\n")
-    .replaceAll("Color(0.32, 0.40, 0.62)", theme === "forest" ? "Color(0.20, 0.48, 0.34)" : theme === "sunset" ? "Color(0.72, 0.32, 0.28)" : "Color(0.32, 0.40, 0.62)")
-    .replace("var lives := 3", difficulty === "easy" ? "var lives := 5" : difficulty === "hard" ? "var lives := 2" : "var lives := 3")
-    .replace("    lives = 3", difficulty === "easy" ? "    lives = 5" : difficulty === "hard" ? "    lives = 2" : "    lives = 3")
-    .replace("const MOVE_SPEED := 340.0", difficulty === "hard" ? "const MOVE_SPEED := 390.0" : "const MOVE_SPEED := 340.0");
+  ].join("\n");
 
   const readme = [
     "# " + gameName, "",
@@ -358,9 +380,9 @@ export async function POST(request: Request) {
     "- Jump: Space/Enter (ui_accept).",
     "- Restart: R.",
     "- Touch devices: on-screen left, right, and jump buttons appear automatically.",
-    "- Avoid red hazards; you have three lives.",
+    "- Avoid red hazards; you have " + startingLives + " lives.",
     "- Touch devices also get a restart button.",
-    "- Collect all four coins to complete the level.", "",
+    "- Collect all " + coinCount + " coins to complete the level.", "",
     "This starter uses CharacterBody2D player movement, StaticBody2D platforms and boundaries, Area2D coin pickups and hazards, collision shapes, a bounded following camera, score and lives HUD, fall recovery, restart, and optional touchscreen controls. It remains a template with simple generated shapes; custom art, audio, and multiple levels are not included yet.", ""
   ].join("\n");
 
