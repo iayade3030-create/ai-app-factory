@@ -432,10 +432,10 @@ export default function Home() {
         throw new Error(language === "ar" ? "استجابة الحساب غير صالحة." : "Invalid account response.");
       }
       setAccount(result.user as Account);
+      await refreshAccountUsage();
       setAuthOpen(false);
       setAuthPassword("");
       await syncCloudProjects(projects);
-      await refreshAccountUsage();
     } catch (cause) {
       setAuthMessage(cause instanceof Error ? cause.message : (language === "ar" ? "حدث خطأ غير متوقع." : "An unexpected error occurred."));
     } finally {
