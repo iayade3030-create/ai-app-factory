@@ -85,13 +85,14 @@ jobs:
             -H "Content-Type: application/json" \
             --data '{"gameName":"NEXORA Invalid Theme","theme":"unsafe"}')
           test "$THEME_STATUS" = "422"
-          DYNAMIC_STATUS=$(curl --silent --show-error --output /tmp/nexora-dynamic-response.txt --write-out "%{http_code}" \
+          DYNAMIC_STATUS=$(curl --silent --show-error --write-out "%{http_code}" \
             -X POST http://127.0.0.1:3000/api/godot/project \
             -H "Content-Type: application/json" \
             --data '{"spec":{"gameName":"NEXORA Dynamic","theme":"sunset","difficulty":"easy","platformCount":6,"coinCount":9,"hazardCount":1,"levelLength":2200,"summary":"A custom test level"}}' \
-            -o /tmp/nexora-godot-dynamic.zip)
+            --output /tmp/nexora-godot-dynamic.zip)
+          echo "Dynamic Godot project HTTP status: $DYNAMIC_STATUS"
           if [ "$DYNAMIC_STATUS" != "200" ]; then
-            cat /tmp/nexora-dynamic-response.txt
+            cat /tmp/nexora-godot-dynamic.zip
             cat /tmp/nexora-ci.log
             exit 1
           fi
