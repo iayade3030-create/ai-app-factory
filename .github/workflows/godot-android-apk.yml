@@ -134,10 +134,17 @@ jobs:
           curl --fail --location --retry 3 \
             "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz" \
             --output /tmp/godot-templates.tpz
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
-          unzip -q /tmp/godot-templates.tpz -d "$HOME/.local/share/godot/export_templates/4.3.stable"
-          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
-          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/version.txt"
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$TEMPLATE_DIR" /tmp/godot-template-contents
+          unzip -q /tmp/godot-templates.tpz -d /tmp/godot-template-contents
+          if [ -d /tmp/godot-template-contents/templates ]; then
+            cp -a /tmp/godot-template-contents/templates/. "$TEMPLATE_DIR/"
+          else
+            cp -a /tmp/godot-template-contents/. "$TEMPLATE_DIR/"
+          fi
+          printf "4.3.stable\\n" > "$TEMPLATE_DIR/version.txt"
+          test -s "$TEMPLATE_DIR/android_debug.apk"
+          ls -lh "$TEMPLATE_DIR/android_debug.apk"
 
       - name: Configure Godot Android export settings and debug signing
         run: |
